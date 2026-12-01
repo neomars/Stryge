@@ -4687,6 +4687,7 @@ func _lot9_data() -> void:
 	var d = Defs.load_all()
 	var bad: Array = []
 	var n_sites := 0
+	var per_sector: Dictionary = {}
 	for sc in d.sectors:
 		var sid := str(sc["id"])
 		var base: Dictionary = Campaign.load_mission(d, sid)
@@ -4694,10 +4695,13 @@ func _lot9_data() -> void:
 		var c = _make_sector_world(sid)
 		var wanted: Array = (cfg.get("sectors", {}) as Dictionary).get(file, [])
 		var bs = c.buildings
+		var eligible := 0
 		if bs.sites.size() != wanted.size():
 			bad.append("%s : %d lieu(x) chargé(s) pour %d inscrit(s)" % [sid, bs.sites.size(), wanted.size()])
 		for s in bs.sites:
 			var b: int = s["b"]
+			if c.in_zone(Vector2(c.city.b_cx[b], c.city.b_cz[b]), -30.0):
+				eligible += 1
 			if not kinds.has(str(s["kind"])) or bs.occ[b] < int(kinds[str(s["kind"])].get("occ_min", 0)) or bs.weight(b) != 2:
 				bad.append("%s : lieu %s mal chargé" % [sid, str(s["name"])])
 			if not c.in_zone(Vector2(c.city.b_cx[b], c.city.b_cz[b])):
@@ -4705,13 +4709,16 @@ func _lot9_data() -> void:
 			if c.city.place_at(c.city.b_cx[b], c.city.b_cz[b]) == "":
 				bad.append("%s : %s sans nom de repère" % [sid, str(s["name"])])
 			n_sites += 1
+		per_sector[sid] = bs.sites.size()
+		if eligible == 0:
+			bad.append("%s : aucun lieu stratégique ne peut devenir le foyer (à moins de 570 m du centre de la zone)" % sid)
 		var bj: Dictionary = base.get("boss", {})
 		var st: Dictionary = bj.get("site", {})
 		var sb: int = bs.building_at(float(st.get("x", 1.0e9)), float(st.get("z", 1.0e9)))
 		if sb < 0 or not c.in_zone(Vector2(c.city.b_cx[sb], c.city.b_cz[sb]), -30.0):
 			bad.append("%s : l'immeuble de repli du foyer n'existe pas ou sort de la zone" % sid)
-	_check(bad.is_empty() and n_sites >= 2 and int(cfg.get("weight", 0)) == 2,
-			"lieux stratégiques : %d lieu(x) retrouvé(s) dans leur zone, poids 2, immeuble de repli du foyer valide dans les 5 secteurs %s" % [n_sites, str(bad)])
+	_check(bad.is_empty() and n_sites >= 12 and int(cfg.get("weight", 0)) == 2,
+			"lieux stratégiques : %d lieu(x) retrouvé(s) dans leur zone (%s), poids 2, au moins un lieu pouvant devenir le foyer et un immeuble de repli valide dans les 5 secteurs %s" % [n_sites, str(per_sector), str(bad)])
 	var lat = _make_sector_world("mission_01")
 	var names: Array = []
 	for s in lat.buildings.sites:
@@ -4820,12 +4827,15 @@ func _lot9_boss() -> void:
 			line_ok = true
 	_check(d2.state == "won" and str(res["boss"]["state"]) == "destroyed" and line_ok,
 			"foyer rasé : la nuit se gagne, le bilan porte la prime du foyer (%s)" % str(res.get("boss", {})))
-	# secteur sans lieu stratégique dans sa zone : l'immeuble de repli de la mission
+	# aucun lieu stratégique debout dans la zone (ici : la liste du secteur vidée) : l'immeuble de repli de la mission
 	var c3 = _world9("mission_02", "veteran")
+	_check(c3.buildings.sites.size() == 2, "Montmartre : deux lieux stratégiques dans la zone (commissariat et mairie du 18e)")
+	c3.buildings.sites.clear()
+	c3.buildings.site_of.fill(-1)
 	_boss_start9(c3)
 	var st: Dictionary = c3.director.boss.get("site", {})
-	_check(c3.buildings.sites.is_empty() and c3.director.boss_state == "active" and c3.director.boss_b == c3.buildings.building_at(float(st["x"]), float(st["z"])),
-			"Montmartre : aucun lieu stratégique dans la zone, le foyer est l'immeuble de repli de la mission")
+	_check(c3.director.boss_state == "active" and c3.director.boss_b == c3.buildings.building_at(float(st["x"]), float(st["z"])) and c3.director.boss_name == "",
+			"plus aucun lieu stratégique debout : le foyer est l'immeuble de repli de la mission, sans nom")
 	# pas de foyer dans la Nuit blanche
 	var ce = _endless_world("mission_01")
 	_check(ce.director.boss_state == "none", "Nuit blanche : pas de foyer d'infection")

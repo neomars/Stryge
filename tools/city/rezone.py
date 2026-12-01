@@ -7,9 +7,15 @@ Les cartes converties gardent leurs 2 400 m de décor autour, mais :
     complétées par des carrefours (« accès » sans nom) pour atteindre ZONE_METRO bouches, car certains secteurs n'ont presque aucune
     station dans ces lignes (La Défense : une seule ; Stade de France : aucune, la station La Plaine – Stade de France est sur le RER B).
 
+Le centre de la zone (ZONE_CENTER) est choisi pour que le disque contienne des lieux stratégiques (hôpitaux, cliniques, commissariats, mairies : voir
+sensitive.py) tout en gardant les repères du secteur. Montmartre, La Défense et le Stade de France sont décalés de 130 à 205 m par rapport à leur centre
+précédent ; le Quartier latin et Les Halles ont déjà leurs lieux dans un disque centré sur leur carte. Après un changement de centre : relancer ce script,
+puis mettre à jour la clé « zone » de la mission (data/mission_0X.json), puis relancer sensitive.py.
+
 Usage autonome (corrige les cartes déjà converties, sans refaire la conversion) :
-    python3 rezone.py [secteur ...] [--dir ../../data/cities] [--metro DIR]
-Le script est déterministe (aucun tirage) et idempotent : le relancer ne change plus rien.
+    python3 rezone.py [secteur ...] [--dir ../../data/cities] [--metro FICHIER_OU_DOSSIER]
+Les stations viennent de tools/city/stations.json (ou d'un dossier de line_*.json avec --metro). Le script est déterministe (aucun tirage) : le relancer
+avec les mêmes centres et les mêmes stations donne les mêmes fichiers.
 """
 import argparse
 import glob
@@ -25,14 +31,21 @@ from geo import SECTORS, Frame      # noqa: E402
 
 ZONE_R = 600.0                      # rayon de la zone de jeu (m) : doit rester celui de la clé « zone » des missions
 ZONE_METRO = 8                      # nombre de bouches de métro par secteur
-# centre de la zone de chaque secteur, repère local (m) : le Stade de France est entouré d'un grand vide, la zone est décalée vers le nord
-ZONE_CENTER = {"stade": (0.0, 300.0)}
-DEFAULT_METRO = "/home/claude/atom-84/fluctuat-nec-mergitur-d3/metro"
+# centre de la zone de chaque secteur, repère local (m, x vers l'est, z vers le sud) ; le centre de la carte (0, 0) pour les secteurs absents.
+#   Montmartre (40, -200) : 200 m vers le nord, pour contenir le commissariat et la mairie du 18e sans perdre le Sacré-Cœur, la place du Tertre ni les Abbesses.
+#   La Défense (0, -170) : 170 m vers le nord, pour contenir le commissariat de La Défense et la mairie de quartier du Faubourg de l'Arche.
+#   Stade de France (120, 250) : 120 m à l'est et 50 m au nord de l'ancien centre (0, 300), pour contenir la clinique du Grand Stade (à 529 m) en gardant trois tribunes
+#   à moins de 350 m du centre, comme avant : c'est le rayon des assauts et des objectifs « tenir » de la mission 5 (data/mission_05.json).
+ZONE_CENTER = {"montmartre": (40.0, -200.0), "defense": (0.0, -170.0), "stade": (120.0, 250.0)}
+DEFAULT_METRO = os.path.join(HERE, "stations.json")
 
 
-def load_stations(metro_dir):
+def load_stations(path):
+    """Stations : {nom: {lon, lat, lines}} depuis un fichier stations.json, ou depuis un dossier de line_*.json (GeoJSON des lignes de métro)."""
+    if os.path.isfile(path):
+        return json.load(open(path, encoding="utf-8"))["stations"]
     st = {}
-    for f in sorted(glob.glob(os.path.join(metro_dir, "line_*.json"))):
+    for f in sorted(glob.glob(os.path.join(path, "line_*.json"))):
         d = json.load(open(f, encoding="utf-8"))
         line = os.path.basename(f).split("line_")[1].split(".")[0]
         for ft in d["features"]:
@@ -152,7 +165,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("secteurs", nargs="*", default=list(SECTORS))
     ap.add_argument("--dir", default=os.path.join(HERE, "..", "..", "data", "cities"))
-    ap.add_argument("--metro", default=os.environ.get("PNC_METRO", DEFAULT_METRO))
+    ap.add_argument("--metro", default=os.environ.get("PNC_METRO", DEFAULT_METRO), help="stations.json, ou dossier de line_*.json (défaut : tools/city/stations.json)")
     a = ap.parse_args()
     stations = load_stations(a.metro)
     for sid in a.secteurs:

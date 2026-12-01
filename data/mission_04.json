@@ -18,7 +18,7 @@
  },
  "zone": {
   "cx": 0,
-  "cz": 0,
+  "cz": -170,
   "radius_m": 600
  },
  "start_zombies": 10,

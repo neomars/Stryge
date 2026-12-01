@@ -42,13 +42,17 @@ OpenStreetMap (ODbL) ». Les licences n'ont pas été vérifiées au-delà de ce
 avant toute diffusion publique ou commerciale (en particulier l'effet de l'ODbL sur une base de données dérivée, et
 l'absence de licence sur les positions du métro).
 
-## Lieux stratégiques (`data/sensitive.json`)
+## Lieux stratégiques (`data/sensitive.json`, `tools/city/sites_osm.json`)
 
-Positions de lieux publics (Hôtel-Dieu, Préfecture de Police, mairie du 5e arrondissement, commissariat des 5e et 6e arrondissements) recalées sur les immeubles des cartes ci-dessus. Les
-adresses viennent de pages publiques (Ville de Paris, préfecture de police, annuaires). La position du commissariat des 5e et 6e vient d'OpenStreetMap (way 184552908, © contributeurs
-OpenStreetMap, ODbL) ; celle de la mairie du 5e s'appuie sur les coordonnées de Wikimédia Commons, la position retenue étant le centre d'un immeuble de la carte IGN. Les cartes d'où viennent les
-immeubles gardent leurs licences. Si ce fichier est complété avec l'extrait d'OpenStreetMap (`tools/city/sensitive.py --fetch`), les lieux ainsi ajoutés viennent d'OpenStreetMap et suivent
-l'ODbL : « © contributeurs OpenStreetMap » reste à conserver.
+Les positions des douze lieux (hôpital, cliniques, commissariats, mairies) viennent d'OpenStreetMap (© contributeurs OpenStreetMap, ODbL) : `tools/city/sites_osm.json` est un extrait Overpass (position et
+quelques étiquettes : nom, adresse) des objets `amenity` hospital, clinic, police et townhall autour des zones de jeu. Chaque lieu est recalé sur un immeuble des cartes ci-dessus (centre de l'immeuble). Les adresses
+viennent de pages publiques (Ville de Paris, préfecture de police, annuaires) et ont été contrôlées avec le géocodeur de la Base Adresse Nationale, dont aucune donnée n'est embarquée (sa licence n'a pas été vérifiée).
+Les cartes d'où viennent les immeubles gardent leurs licences. « © contributeurs OpenStreetMap » reste à conserver, comme pour les rues.
+
+## Stations de métro (`tools/city/stations.json`)
+
+Noms, longitudes, latitudes et lignes des stations utilisées pour les bouches de métro. Les positions sont celles des accès déjà placés dans les cartes, c'est-à-dire des nœuds de rue à 90 m au plus de la
+station : elles viennent des positions des lignes 1 à 6 et 14 du dépôt `atom-84/fluctuat-nec-mergitur-d3` (voir plus haut : aucune licence dans ce dépôt, seules des positions, des faits géographiques, sont gardées).
 
 ## Voix de la radio (`audio/radio/voices.wav`)
 

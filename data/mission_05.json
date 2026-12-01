@@ -17,8 +17,8 @@
   "speed_ms": 80
  },
  "zone": {
-  "cx": 0,
-  "cz": 300,
+  "cx": 120,
+  "cz": 250,
   "radius_m": 600
  },
  "start_zombies": 16,

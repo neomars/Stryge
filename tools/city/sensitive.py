@@ -88,6 +88,38 @@ SITES = {
         {"id": "commissariat_5e_6e", "kind": "police", "name": "Commissariat 5e et 6e", "lon": 2.34828, "lat": 48.84941,
          "addr": "4 rue de la Montagne Sainte-Geneviève, 75005 Paris", "src": "OpenStreetMap way 184552908"},
     ],
+    # Montmartre : la zone est centrée en (40, -200) (voir rezone.py) pour contenir ces deux lieux, qui étaient à 600 et 700 m du centre de la carte.
+    "montmartre": [
+        # le point d'OpenStreetMap et le géocodeur national (79 rue de Clignancourt) tombent sur le même immeuble de 18 x 13 m
+        {"id": "commissariat_18e", "kind": "police", "name": "Commissariat du 18e", "lon": 2.348045, "lat": 48.889637,
+         "addr": "79 rue de Clignancourt, 75018 Paris", "src": "OpenStreetMap node 1199394987 ; Base Adresse Nationale"},
+        {"id": "mairie_18e", "kind": "townhall", "name": "Mairie du 18e", "lon": 2.344429, "lat": 48.892079,
+         "addr": "1 place Jules Joffrin, 75018 Paris", "src": "OpenStreetMap way 28882087 ; Base Adresse Nationale"},
+    ],
+    # Les Halles : la zone reste centrée sur la carte. La mairie du 2e n'est plus une mairie depuis le regroupement en Paris Centre (2020) : le bâtiment
+    # sert de « Fabrique de la solidarité » (Ville de Paris), OpenStreetMap le tient encore pour une mairie.
+    "halles": [
+        # polygone d'OpenStreetMap « Sûreté territoriale de Paris », adresse 61 rue Jean-Jacques Rousseau (le géocodeur national la place dans le même immeuble, de 124 x 76 m : sans doute la Poste du Louvre)
+        {"id": "surete_territoriale", "kind": "police", "name": "Sûreté territoriale", "lon": 2.344206, "lat": 48.86454,
+         "addr": "61 rue Jean-Jacques Rousseau, 75001 Paris", "src": "OpenStreetMap way 1050626959 ; Base Adresse Nationale"},
+        {"id": "ex_mairie_2e", "kind": "townhall", "name": "Ex-mairie du 2e", "lon": 2.340591, "lat": 48.866735,
+         "addr": "8 rue de la Banque, 75002 Paris", "src": "OpenStreetMap relation 546790 ; Base Adresse Nationale ; Ville de Paris"},
+        {"id": "clinique_champs_elysees", "kind": "clinic", "name": "Clinique des Champs-Élysées", "lon": 2.352492, "lat": 48.865651,
+         "addr": "86 boulevard de Sébastopol, Paris", "src": "OpenStreetMap node 12043096544"},
+    ],
+    # La Défense : la zone est centrée en (0, -170) pour contenir le commissariat (déjà à 340 m du centre de la carte) et la mairie de quartier de l'Arche (à 680 m).
+    "defense": [
+        # le point d'OpenStreetMap (étiquette officielle « Commissariat de police de La Défense ») et un annuaire donnent le même immeuble, au bord de l'avenue André-Prothin
+        {"id": "commissariat_defense", "kind": "police", "name": "Commissariat de La Défense", "lon": 2.242212, "lat": 48.891299,
+         "addr": "9 avenue André Prothin, 92400 Courbevoie", "src": "OpenStreetMap node 202289605 ; préfecture de police"},
+        {"id": "mairie_arche", "kind": "townhall", "name": "Mairie de quartier de l'Arche", "lon": 2.238513, "lat": 48.898134,
+         "addr": "40 avenue de l'Arche, 92400 Courbevoie", "src": "OpenStreetMap node 3929773235"},
+    ],
+    # Stade de France : la zone est centrée en (200, 280) (voir rezone.py) pour contenir la clinique du Grand Stade, à 650 m de l'ancien centre.
+    "stade": [
+        {"id": "clinique_grand_stade", "kind": "clinic", "name": "Clinique du Grand Stade", "lon": 2.366577, "lat": 48.92585,
+         "addr": "130 rue Danielle Casanova, 93200 Saint-Denis", "src": "OpenStreetMap way 63992078 ; Base Adresse Nationale"},
+    ],
 }
 
 
@@ -118,7 +150,13 @@ def snap(buildings, x, z, r):
 
 
 # objets d'OpenStreetMap écartés à la main : « type/id » -> raison (rappelée dans le rapport)
-EXCLUDE = {}
+EXCLUDE = {
+    "way/1517055301": "cabinet médical étiqueté « hôpital » dans OpenStreetMap",
+    "node/2368932142": "brigade de police (une unité), pas un commissariat",
+    "node/8661670033": "brigade de police (une unité), pas un commissariat",
+    "way/53657334": "compagnies motocyclistes de la préfecture de police (une unité), pas un commissariat",
+    "node/12304926486": "poste de police sans nom, au bord de la zone : immeuble non vérifié",
+}
 
 # abréviations des noms d'OpenStreetMap pour l'affichage (expression, remplacement)
 SHORTEN = (

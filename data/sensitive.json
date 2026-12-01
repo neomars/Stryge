@@ -79,9 +79,117 @@
     "src": "OpenStreetMap way 184552908"
    }
   ],
-  "montmartre": [],
-  "halles": [],
-  "defense": [],
-  "stade": []
+  "montmartre": [
+   {
+    "id": "commissariat_18e",
+    "kind": "police",
+    "name": "Commissariat du 18e",
+    "x": 446.1,
+    "z": -400.7,
+    "w": 18.4,
+    "d": 13.2,
+    "h": 21.1,
+    "occ": 5,
+    "addr": "79 rue de Clignancourt, 75018 Paris",
+    "src": "OpenStreetMap node 1199394987 ; Base Adresse Nationale"
+   },
+   {
+    "id": "mairie_18e",
+    "kind": "townhall",
+    "name": "Mairie du 18e",
+    "x": 184.6,
+    "z": -673.3,
+    "w": 69.2,
+    "d": 39.9,
+    "h": 15.1,
+    "occ": 7,
+    "addr": "1 place Jules Joffrin, 75018 Paris",
+    "src": "OpenStreetMap way 28882087 ; Base Adresse Nationale"
+   }
+  ],
+  "halles": [
+   {
+    "id": "surete_territoriale",
+    "kind": "police",
+    "name": "Sûreté territoriale",
+    "x": -237.3,
+    "z": 258.2,
+    "w": 124.1,
+    "d": 76.5,
+    "h": 27.0,
+    "occ": 15,
+    "addr": "61 rue Jean-Jacques Rousseau, 75001 Paris",
+    "src": "OpenStreetMap way 1050626959 ; Base Adresse Nationale"
+   },
+   {
+    "id": "ex_mairie_2e",
+    "kind": "townhall",
+    "name": "Ex-mairie du 2e",
+    "x": -470.1,
+    "z": 17.3,
+    "w": 39.5,
+    "d": 29.1,
+    "h": 15.1,
+    "occ": 6,
+    "addr": "8 rue de la Banque, 75002 Paris",
+    "src": "OpenStreetMap relation 546790 ; Base Adresse Nationale ; Ville de Paris"
+   },
+   {
+    "id": "clinique_champs_elysees",
+    "kind": "clinic",
+    "name": "Clinique des Champs-Élysées",
+    "x": 404.7,
+    "z": 159.0,
+    "w": 19.4,
+    "d": 13.1,
+    "h": 18.0,
+    "occ": 7,
+    "addr": "86 boulevard de Sébastopol, Paris",
+    "src": "OpenStreetMap node 12043096544"
+   }
+  ],
+  "defense": [
+   {
+    "id": "commissariat_defense",
+    "kind": "police",
+    "name": "Commissariat de La Défense",
+    "x": 327.0,
+    "z": 103.5,
+    "w": 60.4,
+    "d": 18.3,
+    "h": 30.0,
+    "occ": 16,
+    "addr": "9 avenue André Prothin, 92400 Courbevoie",
+    "src": "OpenStreetMap node 202289605 ; préfecture de police"
+   },
+   {
+    "id": "mairie_arche",
+    "kind": "townhall",
+    "name": "Mairie de quartier de l'Arche",
+    "x": 47.1,
+    "z": -671.3,
+    "w": 63.4,
+    "d": 21.7,
+    "h": 27.0,
+    "occ": 12,
+    "addr": "40 avenue de l'Arche, 92400 Courbevoie",
+    "src": "OpenStreetMap node 3929773235"
+   }
+  ],
+  "stade": [
+   {
+    "id": "clinique_grand_stade",
+    "kind": "clinic",
+    "name": "Clinique du Grand Stade",
+    "x": 474.3,
+    "z": -143.4,
+    "w": 65.5,
+    "d": 23.3,
+    "h": 12.1,
+    "occ": 0,
+    "addr": "130 rue Danielle Casanova, 93200 Saint-Denis",
+    "src": "OpenStreetMap way 63992078 ; Base Adresse Nationale"
+   }
+  ]
  }
 }

@@ -1,0 +1,450 @@
+{
+ "_commentaire": "Extrait d'OpenStreetMap (Overpass) des hôpitaux, cliniques, commissariats et mairies autour des zones de jeu : position et quelques étiquettes seulement. Fabriqué par « python3 tools/city/sensitive.py --fetch ». © contributeurs OpenStreetMap, licence ODbL.",
+ "format": "pnc-osm-sites-1",
+ "fetched": "2026-12-01",
+ "elements": [
+  {
+   "type": "node",
+   "id": 202289605,
+   "lat": 48.891299,
+   "lon": 2.242212,
+   "tags": {
+    "amenity": "police",
+    "name": "Police nationale",
+    "official_name": "Commissariat de police de La Défense",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "node",
+   "id": 676727512,
+   "lat": 48.855373,
+   "lon": 2.343513,
+   "tags": {
+    "amenity": "police",
+    "name": "Police judiciaire - Brigade criminelle - Brigade des stupéfiants"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1199394987,
+   "lat": 48.889637,
+   "lon": 2.348045,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "79",
+    "addr:postcode": "75018",
+    "addr:street": "Rue de Clignancourt",
+    "amenity": "police",
+    "name": "Commissariat de police de Paris 18e arrondissement",
+    "official_name": "Commissariat de police de Paris 18e arrondissement",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "node",
+   "id": 2368932142,
+   "lat": 48.855068,
+   "lon": 2.346287,
+   "tags": {
+    "amenity": "police",
+    "name": "Brigade de répression du proxénétisme"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3501719723,
+   "lat": 48.872636,
+   "lon": 2.350365,
+   "tags": {
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "name": "Hôpital Maison Blanche",
+    "operator": "GHU PARIS PSYCHIATRIE ET NEUROSCIENCES",
+    "ref:FR:FINESS": "750023749"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3929773235,
+   "lat": 48.898134,
+   "lon": 2.238513,
+   "tags": {
+    "addr:city": "Courbevoie",
+    "addr:housenumber": "40",
+    "addr:postcode": "92400",
+    "addr:street": "Avenue de l'Arche",
+    "amenity": "townhall",
+    "name": "Mairie de quartier du Faubourg de l'Arche"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4785118720,
+   "lat": 48.873483,
+   "lon": 2.339788,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "14",
+    "addr:postcode": "75009",
+    "addr:street": "Rue Chauchat",
+    "amenity": "police",
+    "name": "Commissariat de police de Paris 9e arrondissement",
+    "official_name": "Commissariat de police de Paris 9e arrondissement",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "node",
+   "id": 7415766970,
+   "lat": 48.869589,
+   "lon": 2.356066,
+   "tags": {
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Centre médical Santé+",
+    "official_name": "Centre médical Saint-Martin",
+    "ref:FR:FINESS": "750058190"
+   }
+  },
+  {
+   "type": "node",
+   "id": 7923610498,
+   "lat": 48.864819,
+   "lon": 2.352667,
+   "tags": {
+    "addr:housenumber": "41",
+    "addr:street": "Rue de Turbigo",
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Capillo",
+    "operator": "Peugeot"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8120508731,
+   "lat": 48.871961,
+   "lon": 2.346833,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "9",
+    "addr:postcode": "75009",
+    "addr:street": "Rue Bergère",
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Pôle Santé Bergère",
+    "operator": "Audiens"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8661670033,
+   "lat": 48.855044,
+   "lon": 2.346368,
+   "tags": {
+    "amenity": "police",
+    "name": "Brigade de répression du banditisme"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8990393545,
+   "lat": 48.883485,
+   "lon": 2.340207,
+   "tags": {
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "cabinet infirmier"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9383539582,
+   "lat": 48.864745,
+   "lon": 2.352368,
+   "tags": {
+    "addr:housenumber": "35",
+    "addr:street": "Rue de Turbigo",
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Dermo Medical Center"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12043096544,
+   "lat": 48.865651,
+   "lon": 2.352492,
+   "tags": {
+    "addr:housenumber": "86",
+    "addr:street": "Boulevard de Sébastopol",
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Clinique des Champs Elysées"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12304926486,
+   "lat": 48.861675,
+   "lon": 2.348254,
+   "tags": {
+    "amenity": "police",
+    "name": "Police station"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13714331424,
+   "lat": 48.891373,
+   "lon": 2.341016,
+   "tags": {
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "soin infirmier"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13859745901,
+   "lat": 48.873149,
+   "lon": 2.34289,
+   "tags": {
+    "amenity": "police"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 284089,
+   "lat": 48.856426,
+   "lon": 2.352527,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "4",
+    "addr:postcode": "75004",
+    "addr:street": "Place de l’Hotel de Ville",
+    "amenity": "townhall",
+    "name": "Hôtel de ville"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 537263,
+   "lat": 48.854364,
+   "lon": 2.346738,
+   "tags": {
+    "amenity": "police",
+    "name": "Préfecture de police"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 546790,
+   "lat": 48.866735,
+   "lon": 2.340591,
+   "tags": {
+    "amenity": "townhall",
+    "name": "Mairie du 2e Arrondissement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 660657,
+   "lat": 48.846004,
+   "lon": 2.344332,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "21",
+    "addr:postcode": "75005",
+    "addr:street": "Place du Panthéon",
+    "amenity": "townhall",
+    "name": "Mairie du 5e arrondissement"
+   }
+  },
+  {
+   "type": "way",
+   "id": 24026124,
+   "lat": 48.882902,
+   "lon": 2.353312,
+   "tags": {
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "name": "Hôpital Lariboisière",
+    "operator": "Assistance publique - Hôpitaux de Paris",
+    "ref:FR:FINESS": "750100042"
+   }
+  },
+  {
+   "type": "way",
+   "id": 28882087,
+   "lat": 48.892079,
+   "lon": 2.344429,
+   "tags": {
+    "amenity": "townhall",
+    "name": "Mairie du 18e"
+   }
+  },
+  {
+   "type": "way",
+   "id": 53602684,
+   "lat": 48.854626,
+   "lon": 2.348848,
+   "tags": {
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "name": "Hôtel-Dieu",
+    "operator": "Assistance publique - Hôpitaux de Paris",
+    "ref:FR:FINESS": "750100018"
+   }
+  },
+  {
+   "type": "way",
+   "id": 53657334,
+   "lat": 48.854101,
+   "lon": 2.350895,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "18",
+    "addr:postcode": "75004",
+    "addr:street": "Rue Chanoinesse",
+    "amenity": "police",
+    "name": "Compagnies motocyclistes de la préfecture de police de Paris",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "way",
+   "id": 63992078,
+   "lat": 48.92585,
+   "lon": 2.366577,
+   "tags": {
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "name": "Clinique du Grand Stade",
+    "ref:FR:FINESS": "930013818"
+   }
+  },
+  {
+   "type": "way",
+   "id": 63993568,
+   "lat": 48.91513,
+   "lon": 2.362208,
+   "tags": {
+    "amenity": "police",
+    "name": "Police nationale",
+    "official_name": "Commissariat de police de la Plaine-Saint-Denis",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "way",
+   "id": 69221075,
+   "lat": 48.872483,
+   "lon": 2.341264,
+   "tags": {
+    "amenity": "townhall",
+    "name": "Mairie du 9e"
+   }
+  },
+  {
+   "type": "way",
+   "id": 78006574,
+   "lat": 48.88536,
+   "lon": 2.35191,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "34",
+    "addr:postcode": "75018",
+    "addr:street": "Rue de la Goutte d'Or",
+    "amenity": "police",
+    "name": "Commissariat de police - Poste de plaintes de Paris 18e arrondissement",
+    "official_name": "Commissariat de police - Poste de plaintes de Paris 18e arrondissement",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "way",
+   "id": 184552908,
+   "lat": 48.849409,
+   "lon": 2.348276,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "4",
+    "addr:postcode": "75005",
+    "addr:street": "Rue de la Montagne Sainte-Geneviève",
+    "amenity": "police",
+    "name": "Commissariat de police de Paris 5e et 6e arrondissements",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "way",
+   "id": 639020040,
+   "lat": 48.888968,
+   "lon": 2.238568,
+   "tags": {
+    "addr:city": "Puteaux",
+    "addr:housenumber": "68",
+    "addr:postcode": "92800",
+    "addr:street": "Jardins Boieldieu",
+    "amenity": "clinic",
+    "name": "Centre de Soins"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1017910551,
+   "lat": 48.885383,
+   "lon": 2.239909,
+   "tags": {
+    "addr:city": "Puteaux",
+    "addr:housenumber": "26",
+    "addr:postcode": "92800",
+    "addr:street": "Rue Anatole France",
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Centre Médical Françoise Dolto",
+    "operator": "Ville de Puteaux"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1049718041,
+   "lat": 48.850179,
+   "lon": 2.346351,
+   "tags": {
+    "amenity": "clinic",
+    "healthcare": "clinic",
+    "name": "Centre médical Saint-Michel",
+    "operator": "COSEM"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1050626959,
+   "lat": 48.86454,
+   "lon": 2.344206,
+   "tags": {
+    "addr:city": "Paris",
+    "addr:housenumber": "61",
+    "addr:postcode": "75001",
+    "addr:street": "Rue Jean-Jacques Rousseau",
+    "amenity": "police",
+    "name": "Sûreté Territoriale de Paris",
+    "operator": "Police nationale"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1517055301,
+   "lat": 48.88324,
+   "lon": 2.336197,
+   "tags": {
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "name": "Cabinet du Docteur Cossoul"
+   }
+  }
+ ]
+}
