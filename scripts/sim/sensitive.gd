@@ -1,5 +1,5 @@
 extends RefCounted
-## Lieux stratégiques d'un secteur (hôpitaux, commissariats, mairies) : data/sensitive.json, fabriqué par tools/city/sensitive.py.
+## Lieux stratégiques d'un secteur (hôpitaux, cliniques, commissariats, mairies) : data/sensitive.json, fabriqué par tools/city/sensitive.py.
 ## Les civils d'un lieu stratégique comptent double (pertes, score, sauvetages : BuildingSystem.weight) et l'un d'eux peut devenir le foyer
 ## d'infection de la mission (Director, clé « boss » du fichier de mission). Le fichier est facultatif : sans lui, ou pour un secteur qui
 ## n'a aucun lieu dans sa zone de jeu, la partie se passe de lieux stratégiques.

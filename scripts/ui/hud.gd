@@ -2080,7 +2080,7 @@ func _draw_help(sz: Vector2) -> void:
 	if ctx.lock != null and ctx.lock.level > 0.0:
 		tips.append("Un carré rouge entoure un infecté caché derrière un immeuble : visez-le, le tir est guidé jusqu'à la rue.")
 	if not ctx.buildings.sites.is_empty():
-		tips.append("Un anneau doré sur la carte marque un lieu stratégique (hôpital, commissariat, mairie) : ses civils comptent double.")
+		tips.append("Un anneau doré sur la carte marque un lieu stratégique (hôpital, clinique, commissariat, mairie) : ses civils comptent double.")
 	if ctx.director.boss_state != "none":
 		tips.append("Le foyer d'infection éclôt en pleine nuit : 50 infectés en sortent. Rasez-le au 105 mm avant l'aube, sinon le secteur est perdu.")
 	# mise en page en unités de base (texte « normal »), puis réduite si besoin pour tenir dans l'écran

@@ -36,6 +36,7 @@ import math
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -48,6 +49,7 @@ OSM_FILE = os.path.join(HERE, "sites_osm.json")      # extrait d'OpenStreetMap m
 OVERPASS = "https://overpass-api.de/api/interpreter"
 WEIGHT = 2                  # poids des civils d'un lieu stratégique (pertes et sauvetages comptent double)
 MIN_AREA = 150.0            # m² : on n'accroche pas un lieu à un appentis
+FETCH_TRIES = 12            # essais d'Overpass avant d'abandonner (le réseau coupe parfois la connexion au milieu de l'échange)
 FETCH_MARGIN = 150.0        # m : l'extraction déborde de la zone de jeu (le rapport signale les lieux « hors zone »)
 NAME_MAX = 30               # caractères : les noms s'affichent dans le bandeau du foyer et les étiquettes du jeu
 
@@ -115,9 +117,25 @@ def snap(buildings, x, z, r):
     return best
 
 
+# objets d'OpenStreetMap écartés à la main : « type/id » -> raison (rappelée dans le rapport)
+EXCLUDE = {}
+
+# abréviations des noms d'OpenStreetMap pour l'affichage (expression, remplacement)
+SHORTEN = (
+    (r"\bCommissariat (?:central )?de police\b", "Commissariat"),
+    (r"\bPolice nationale\b", "Police"),
+    (r"\s+arrondissements?\b", ""),
+    (r"\bde Paris (?=\d)", ""),
+    (r"\bCentre hospitalier\b", "CH"),
+)
+
+
 def clean_name(name):
-    """Nom court pour l'affichage : « de Paris » en fin de nom retiré, espaces réduits, coupé à NAME_MAX caractères (sur un mot)."""
+    """Nom court pour l'affichage : abréviations de SHORTEN, « de Paris » en fin de nom retiré, espaces réduits, coupé à NAME_MAX caractères (sur un mot)."""
     t = " ".join(str(name).split())
+    for pat, rep in SHORTEN:
+        t = re.sub(pat, rep, t, flags=re.IGNORECASE)
+    t = " ".join(t.split())
     t = re.sub(r"\s+de Paris$", "", t)
     if len(t) > NAME_MAX:
         cut = t[:NAME_MAX - 1]
@@ -155,8 +173,9 @@ def from_osm(path):
         addr = " ".join(x for x in (tags.get("addr:housenumber", ""), tags.get("addr:street", "")) if x)
         if addr and tags.get("addr:postcode"):
             addr += ", " + tags["addr:postcode"] + (" " + tags["addr:city"] if tags.get("addr:city") else "")
+        key = "%s/%s" % (el.get("type", "?"), el.get("id", "?"))
         out.append({"kind": kind, "name": clean_name(name), "lon": float(pos["lon"]), "lat": float(pos["lat"]), "addr": addr,
-                    "src": "OpenStreetMap %s/%s" % (el.get("type", "?"), el.get("id", "?"))})
+                    "src": "OpenStreetMap " + key, "key": key})
     out.sort(key=lambda e: (e["kind"], e["name"], e["lon"], e["lat"]))     # l'ordre du fichier ne change pas le résultat
     return out
 
@@ -184,12 +203,24 @@ def overpass_query():
 
 def fetch_osm(path):
     """(Réseau) Interroge Overpass sur les zones de jeu et écrit l'extrait réduit (position + quelques étiquettes) dans `path`."""
+    import urllib.error
     import urllib.parse
     import urllib.request
     data = urllib.parse.urlencode({"data": overpass_query()}).encode("utf-8")
     req = urllib.request.Request(OVERPASS, data=data, headers={"User-Agent": "city-tools/1.0 (python-urllib)"})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        doc = json.load(r)
+    last = None
+    for k in range(1, FETCH_TRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                doc = json.load(r)
+            break
+        except (urllib.error.URLError, OSError, ValueError) as e:      # connexion coupée, délai dépassé, réponse tronquée
+            last = e
+            print("Overpass : essai %d/%d échoué (%s)" % (k, FETCH_TRIES, e), flush=True)
+            if k < FETCH_TRIES:
+                time.sleep(min(5 * k, 30))
+    else:
+        raise SystemExit("Overpass injoignable : %s" % last)
     els = []
     for el in doc.get("elements", []):
         pos = el if "lat" in el else el.get("center", {})
@@ -234,8 +265,11 @@ def build_sector(sid, extra):
     out, report, used, ids = [], [], set(), set()
     for c in cands:
         x, z = fr.local_lonlat(c["lon"], c["lat"])
-        b = snap(bs, x, z, SNAP[c["kind"]])
         tag = "%s (%s)" % (c["name"], c["kind"])
+        if c.get("key") in EXCLUDE:
+            report.append("   écarté à la main  %s : %s" % (tag, EXCLUDE[c["key"]]))
+            continue
+        b = snap(bs, x, z, SNAP[c["kind"]])
         if b is None:
             report.append("   écarté  %s : aucun immeuble à moins de %.0f m de (%.0f, %.0f)" % (tag, SNAP[c["kind"]], x, z))
             continue
