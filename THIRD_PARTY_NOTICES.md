@@ -44,9 +44,11 @@ l'absence de licence sur les positions du métro).
 
 ## Lieux stratégiques (`data/sensitive.json`)
 
-Positions de lieux publics (Hôtel-Dieu, Préfecture de Police) écrites à la main et recalées sur les immeubles des cartes ci-dessus (faits géographiques : aucun jeu de données tiers n'est
-embarqué pour eux). Les cartes d'où viennent les immeubles gardent leurs licences. Si ce fichier est complété avec un export d'OpenStreetMap (`tools/city/sensitive.py --osm`), les
-lieux ainsi ajoutés viennent d'OpenStreetMap et suivent l'ODbL : « © contributeurs OpenStreetMap » reste à conserver.
+Positions de lieux publics (Hôtel-Dieu, Préfecture de Police, mairie du 5e arrondissement, commissariat des 5e et 6e arrondissements) recalées sur les immeubles des cartes ci-dessus. Les
+adresses viennent de pages publiques (Ville de Paris, préfecture de police, annuaires). La position du commissariat des 5e et 6e vient d'OpenStreetMap (way 184552908, © contributeurs
+OpenStreetMap, ODbL) ; celle de la mairie du 5e s'appuie sur les coordonnées de Wikimédia Commons, la position retenue étant le centre d'un immeuble de la carte IGN. Les cartes d'où viennent les
+immeubles gardent leurs licences. Si ce fichier est complété avec l'extrait d'OpenStreetMap (`tools/city/sensitive.py --fetch`), les lieux ainsi ajoutés viennent d'OpenStreetMap et suivent
+l'ODbL : « © contributeurs OpenStreetMap » reste à conserver.
 
 ## Voix de la radio (`audio/radio/voices.wav`)
 

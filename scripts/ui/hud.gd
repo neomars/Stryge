@@ -987,7 +987,8 @@ func _draw_boss_marker(sz: Vector2) -> void:
 	var y1 := sp.y - _s(22.0)
 	var rc := Rect2(sp.x - w1 * 0.5, y1 - 0.76 * float(_fs(f1)), w1, 0.98 * float(_fs(f1)))
 	if not _label_blocked(rc):
-		_txt(Vector2(sp.x - _s(150.0), y1), l1, f1, ink_raze, HORIZONTAL_ALIGNMENT_CENTER, _s(300.0))
+		var wbox := maxf(_s(300.0), w1 + _s(16.0))                     # la boîte s'élargit pour un nom long (« Commissariat de la Plaine »)
+		_txt(Vector2(sp.x - wbox * 0.5, y1), l1, f1, ink_raze, HORIZONTAL_ALIGNMENT_CENTER, wbox)
 		_ptr_rects.append(rc)
 
 

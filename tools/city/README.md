@@ -44,13 +44,16 @@ La génération est déterministe (graines dans `CFG`) : mêmes sources, mêmes 
 
 ## Lieux stratégiques (`sensitive.py`)
 
-`python3 tools/city/sensitive.py` fabrique `data/sensitive.json` : les hôpitaux, commissariats et mairies dont les civils comptent double dans le jeu, et dont l'un peut être le
+`python3 tools/city/sensitive.py` fabrique `data/sensitive.json` : les hôpitaux, cliniques, commissariats et mairies dont les civils comptent double dans le jeu, et dont l'un peut être le
 foyer d'infection d'une mission (voir le README du dépôt, « Lieux stratégiques… (lot 9) »). Il relie chaque position (longitude, latitude) à un immeuble des cartes **déjà converties**
-(`data/cities/*.json`, sans refaire la conversion) et n'inscrit que les lieux situés dans la zone de jeu de 600 m. Sources : la liste écrite à la main dans le script (`SITES`) et, en option,
-un export Overpass d'OpenStreetMap (`--osm export.json`, requête indiquée en tête du script ; licence ODbL, attribution à conserver). `--check` n'écrit rien et affiche le rapport
-(lieu gardé, hors zone, doublon ou écarté). Un lieu qu'on ne sait pas situer à l'immeuble près n'est pas inscrit.
+(`data/cities/*.json`, sans refaire la conversion) et n'inscrit que les lieux situés dans la zone de jeu de 600 m. Sources : la liste écrite à la main dans le script (`SITES`, avec l'adresse et la
+provenance de chaque position) et un extrait d'OpenStreetMap (Overpass : `amenity` hospital, clinic, police ou townhall dans et autour des zones). `--fetch` (réseau) le télécharge dans
+`tools/city/sites_osm.json`, que le script lit ensuite par défaut ; `--osm export.json` en lit un autre (export Overpass « out center tags »), `--no-osm` l'ignore. Licence ODbL, attribution à conserver.
+`--check` n'écrit rien et affiche le rapport (lieu gardé, hors zone, doublon, écarté ou « à vérifier » quand la position est loin de l'immeuble retenu). Un lieu qu'on ne sait pas situer à
+l'immeuble près n'est pas inscrit.
 
-État actuel : l'Hôtel-Dieu et la Préfecture de Police (Quartier latin). Les autres secteurs n'ont aucun lieu de ce genre dans leur zone de jeu.
+État actuel (sans extrait OpenStreetMap : aucun accès réseau lors de l'écriture) : Quartier latin, quatre lieux (Hôtel-Dieu, Préfecture de Police, commissariat des 5e et 6e, mairie du 5e). Les quatre
+autres secteurs n'ont aucun lieu de ce genre dans leur zone de jeu, ou aucun qu'on ait su situer.
 
 ## Limites connues
 

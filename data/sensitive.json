@@ -1,5 +1,5 @@
 {
- "_commentaire": "Lieux stratégiques (hôpitaux, commissariats, mairies) : leurs civils comptent double (pertes et sauvetages), et l'un d'eux peut être le foyer d'infection de la mission (clé « boss » de data/mission_0X.json). Fichier fabriqué par tools/city/sensitive.py : x et z sont le centre de l'immeuble retenu (repère local du secteur, mètres), w, d, h et occ ne servent qu'au contrôle. kinds : libellés et effectif minimal des habitants (relevé à ce nombre au chargement) ; weight : poids des civils d'un lieu stratégique. Seuls les lieux situés dans la zone de jeu (600 m) sont inscrits.",
+ "_commentaire": "Lieux stratégiques (hôpitaux, cliniques, commissariats, mairies) : leurs civils comptent double (pertes et sauvetages), et l'un d'eux peut être le foyer d'infection de la mission (clé « boss » de data/mission_0X.json). Fichier fabriqué par tools/city/sensitive.py : x et z sont le centre de l'immeuble retenu (repère local du secteur, mètres), w, d, h, occ, addr et src ne servent qu'au contrôle. kinds : libellés et effectif minimal des habitants (relevé à ce nombre au chargement) ; weight : poids des civils d'un lieu stratégique. Seuls les lieux situés dans la zone de jeu (600 m) sont inscrits.",
  "format": "pnc-sensitive-1",
  "weight": 2,
  "kinds": {
@@ -7,6 +7,11 @@
    "name": "Hôpital",
    "short": "HÔPITAL",
    "occ_min": 36
+  },
+  "clinic": {
+   "name": "Clinique",
+   "short": "CLINIQUE",
+   "occ_min": 24
   },
   "police": {
    "name": "Commissariat",
@@ -30,7 +35,9 @@
     "w": 129.6,
     "d": 49.9,
     "h": 23.1,
-    "occ": 0
+    "occ": 0,
+    "addr": "1 parvis Notre-Dame, 75004 Paris",
+    "src": "emprise reconnue sur la carte"
    },
    {
     "id": "prefecture_police",
@@ -41,7 +48,35 @@
     "w": 127.1,
     "d": 96.6,
     "h": 23.1,
-    "occ": 15
+    "occ": 15,
+    "addr": "7 boulevard du Palais, 75004 Paris",
+    "src": "emprise reconnue sur la carte"
+   },
+   {
+    "id": "mairie_5e",
+    "kind": "townhall",
+    "name": "Mairie du 5e",
+    "x": -266.8,
+    "z": 535.3,
+    "w": 22.5,
+    "d": 22.5,
+    "h": 17.1,
+    "occ": 6,
+    "addr": "21 place du Panthéon, 75005 Paris",
+    "src": "Wikimédia Commons + symétrie avec la faculté de droit ; emprise reconnue sur la carte"
+   },
+   {
+    "id": "commissariat_5e_6e",
+    "kind": "police",
+    "name": "Commissariat 5e et 6e",
+    "x": 18.8,
+    "z": 177.1,
+    "w": 40.6,
+    "d": 20.2,
+    "h": 16.1,
+    "occ": 10,
+    "addr": "4 rue de la Montagne Sainte-Geneviève, 75005 Paris",
+    "src": "OpenStreetMap way 184552908"
    }
   ],
   "montmartre": [],

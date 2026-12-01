@@ -4716,8 +4716,14 @@ func _lot9_data() -> void:
 	var names: Array = []
 	for s in lat.buildings.sites:
 		names.append(str(s["name"]))
-	_check(names.has("Hôtel-Dieu") and names.has("Préfecture de Police") and lat.city.place_at(lat.city.b_cx[_site_b9(lat.buildings, "hotel_dieu")], lat.city.b_cz[_site_b9(lat.buildings, "hotel_dieu")]) == "Hôtel-Dieu",
-			"Quartier latin : l'Hôtel-Dieu et la Préfecture de Police sont des lieux stratégiques, et le nom du lieu est un repère (%s)" % str(names))
+	_check(names.has("Hôtel-Dieu") and names.has("Préfecture de Police") and names.has("Mairie du 5e") and names.has("Commissariat 5e et 6e")
+			and lat.city.place_at(lat.city.b_cx[_site_b9(lat.buildings, "hotel_dieu")], lat.city.b_cz[_site_b9(lat.buildings, "hotel_dieu")]) == "Hôtel-Dieu",
+			"Quartier latin : l'Hôtel-Dieu, la Préfecture de Police, la mairie du 5e et le commissariat des 5e et 6e sont des lieux stratégiques, et le nom du lieu est un repère (%s)" % str(names))
+	var kinds_seen: Dictionary = {}
+	for s in lat.buildings.sites:
+		kinds_seen[str(s["kind"])] = true
+	_check(kinds_seen.has("hospital") and kinds_seen.has("police") and kinds_seen.has("townhall"),
+			"Quartier latin : un hôpital, des commissariats et une mairie parmi les lieux stratégiques (%s)" % str(kinds_seen.keys()))
 	var gen = _make_world(1914)
 	_check(gen.buildings.sites.is_empty() and gen.director.boss_state == "none",
 			"une ville générée n'a ni lieu stratégique ni foyer d'infection")

@@ -47,7 +47,7 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 | Pertes lisibles : bandeau « N civils perdus » avec la cause, la direction et la distance, compteur détaillé (immeubles, rue, tirs, rasés), conseil **RASER : OUI / NON** sous la visée et sur chaque immeuble menacé, explications à la radio, détail au bilan | fait |
 | Savoir quoi faire maintenant : bandeau **URGENT** (quoi, où, avec quelle arme), immeuble à raser **rouge** dans la scène, sur le cadre et sur la minicarte, viseur attiré vers la zone urgente **en Recrue seulement**, texte de l'écran de jeu agrandi (3 tailles, touche T) | fait ; **jamais joué par un humain** (voir « Limites connues ») |
 | Zone de jeu réduite de moitié (disque de 600 m de rayon) : vagues, objectifs, évacuations et bouches de métro ramenés dedans | fait ; c'est **ma lecture de « périmètre ÷ 2 »**, voir « Zone réduite… (lot 8) » |
-| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; lieux réels **dans le seul Quartier latin** (Hôtel-Dieu, Préfecture de Police), immeuble de repli dans les quatre autres secteurs ; **jamais joué, essais du lot 9 non exécutés** (voir « Lieux stratégiques… (lot 9) ») |
+| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; lieux réels **dans le seul Quartier latin** (Hôtel-Dieu, Préfecture de Police, commissariat des 5e et 6e, mairie du 5e), immeuble de repli dans les quatre autres secteurs (aucun de ces lieux n'est dans leur disque de jeu) ; **jamais joué, essais du lot 9 non exécutés** (voir « Lieux stratégiques… (lot 9) ») |
 | Recrue : deux fois moins d'infectés dans les vagues | fait (clé `zombies` de `data/difficulty.json`) |
 | Carré rouge sur les infectés cachés derrière un immeuble (Recrue et Vétéran), tir guidé jusqu'à la rue | fait ; **jamais joué par un humain** |
 | Rechargement propre à chaque arme : changer d'arme n'attend plus | fait |
@@ -507,14 +507,23 @@ et qu'il faut détruire. Les trois choix d'interprétation sont donnés plus bas
   sauvés. Les décomptes de morts (`Director.eaten`, `dead_by`) gardent le vrai nombre de civils. À l'écran : « −2 » et « LIEU STRATÉGIQUE ×2 » sur l'événement de perte.
 - **À l'écran.** Le nom du lieu est un repère (nom affiché sous la visée, avec son genre et son poids : « HÔTEL-DIEU · HÔPITAL ×2 »), un **anneau doré** le marque sur la
   minicarte (terne une fois le lieu détruit), le briefing les liste.
-- **Où sont-ils.** `tools/city/sensitive.py` relie une position (longitude, latitude) à l'immeuble de la carte et ne garde que les lieux **dans le disque de jeu de 600 m**.
-  **Quartier latin : l'Hôtel-Dieu (hôpital) et la Préfecture de Police (commissariat).** Dans les quatre autres secteurs, aucun hôpital, commissariat ni mairie n'a pu être
-  situé dans le disque : les plus proches sont à plus de 700 m (mairie du 18e et hôpital Lariboisière pour Montmartre ; l'Hôtel de Ville de Paris est à 689 m du centre du
-  Quartier latin, donc 12 m hors zone). Hors du disque, ni infectés ni civils n'apparaissent et la visée n'accède pas : un lieu hors zone ne servirait à rien. Les positions
-  des deux lieux du Quartier latin ont été **recalées à la main sur leur immeuble** (emprise reconnue sur la carte, à côté de Notre-Dame et du Palais de Justice), car aucune base de
-  lieux n'était joignable depuis l'environnement où ce lot a été écrit (Overpass, IGN, géocodeurs : tous refusés par le réseau). Pour compléter avec OpenStreetMap, lancer la
-  requête indiquée en tête de `tools/city/sensitive.py` sur overpass-turbo.eu, enregistrer le JSON, puis `python3 tools/city/sensitive.py --osm export.json` (attribution ODbL,
-  voir `THIRD_PARTY_NOTICES.md`) ; vérifier chaque ligne du rapport (un point d'OSM tombe parfois sur le monument voisin).
+- **Où sont-ils.** `tools/city/sensitive.py` relie une position (longitude, latitude) à l'immeuble de la carte et ne garde que les lieux **dans le disque de jeu de 600 m** (hors du disque, ni
+  infectés ni civils n'apparaissent et la visée n'y accède pas : un lieu hors zone ne servirait à rien). Les lieux ont été cherchés sur le web, secteur par secteur : adresses de la Ville de Paris,
+  de la préfecture de police et d'annuaires publics ; positions d'OpenStreetMap (relayées par Mapcarta) et de Wikimédia Commons ; puis recalés sur l'emprise de l'immeuble de la carte.
+  **Quartier latin : quatre lieux.** L'Hôtel-Dieu (hôpital), la Préfecture de Police, le commissariat des 5e et 6e (4 rue de la Montagne-Sainte-Geneviève, way OpenStreetMap 184552908) et la mairie
+  du 5e (21 place du Panthéon). Cette dernière est **au bord de la zone** (598 m du centre : elle fait face à la faculté de droit de l'autre côté de la rue Soufflot, et le disque passe en son milieu) :
+  on a pris l'élément de l'ensemble (17 m de haut) dont le centre est dans le disque. Elle compte double, mais ne peut pas être tirée au sort comme foyer (le tirage exige 30 m de marge).
+  **Les quatre autres secteurs n'ont aucun de ces lieux dans leur disque de 600 m** (distances au centre de la zone). *Montmartre* : le commissariat du 18e (79 rue de Clignancourt) est à 600 m, au bord,
+  au milieu de petits immeubles qu'on ne distingue pas ; la mairie du 18e (place Jules-Joffrin) et l'hôpital Bretonneau sont à plus de 700 m. *Les Halles* : les mairies du 1er et du 2e ne sont plus des
+  mairies depuis Paris Centre, le commissariat de Paris Centre est rue Gabriel-Vicaire (3e), la clinique du Louvre est à plus de 800 m. *La Défense* : le commissariat de La Défense (9 avenue André-Prothin,
+  près d'Europlaza) est dans le disque, mais aucune position sûre à l'immeuble près n'a été trouvée (un annuaire donne un point à 320 m du centre, le plan touristique de La Défense le place à côté d'Europlaza,
+  à 520 m) : **non inscrit** ; la mairie de quartier du Faubourg de l'Arche est à 683 m. *Stade de France* : la clinique du Grand Stade (130 rue Danielle-Casanova) est à 690 m, le commissariat de la
+  Plaine-Saint-Denis à 757 m, la mairie de Saint-Denis et l'hôpital Delafontaine à plus d'un kilomètre. Dans ces quatre secteurs, le foyer est l'immeuble de repli de la mission.
+- **Compléter.** `python3 tools/city/sensitive.py --fetch` (réseau : Overpass) enregistre dans `tools/city/sites_osm.json` les hôpitaux, cliniques, commissariats et mairies d'OpenStreetMap autour des zones,
+  que le script lit ensuite tout seul ; `--osm export.json` en lit un autre. Le rapport signale les lieux **hors zone**, les **doublons** et ceux dont la position est loin de l'immeuble retenu
+  (« À VÉRIFIER ») : à relire avant de garder une ligne (un point d'OpenStreetMap tombe parfois sur le monument voisin). Pour qu'un hôpital ou une mairie voisine devienne un lieu du jeu dans un
+  secteur qui n'en a pas, il faudrait **déplacer le disque de jeu** (`ZONE_CENTER` de `tools/city/rezone.py`, clé `zone` de la mission, puis `rezone.py`), ce qui change les rues, les bouches de métro et
+  les points d'évacuation de la zone : décision à prendre, non faite.
 
 **Foyer d'infection (boss).** Clé `boss` de chaque mission (`{t, zombies, hp_mult, burst_s, points, site}`) ; `Director` (éclosion, victoire), `BuildingSystem` (sortie des infectés,
 solidité), `Priority` (bandeau URGENT).
@@ -543,7 +552,7 @@ Réglages : `t`, `hp_mult`, `burst_s`, `points`, `site` dans les missions ; `occ
 #### Ce qui est vérifié, et ce qui ne l'est pas (lot 9)
 
 - **Vérifié** : la syntaxe des 42 scripts (analyseur `gdparse` de gdtoolkit 4.5.0 : syntaxe seulement, pas les types) ; les données (JSON valides, `tools/city/sensitive.py`
-  reproduit `data/sensitive.json`, les deux lieux retrouvent leur immeuble, dans la zone) ; l'effectif de la Recrue (calcul Python qui reprend `apply_difficulty` sur les cinq missions).
+  reproduit `data/sensitive.json`, les quatre lieux retrouvent leur immeuble, dans la zone) ; l'effectif de la Recrue (calcul Python qui reprend `apply_difficulty` sur les cinq missions).
 - **Non vérifié : aucune exécution du jeu.** Le moteur n'a pas pu être lancé dans l'environnement où ce lot a été écrit (le lancement du binaire a été refusé). Les essais du lot 9
   (`tests/sim_test.gd`, `_test_lot9`), la suite complète, les parties du robot avec un foyer et les captures **n'ont pas été exécutés**. À lancer avant de s'y fier :
   `godot --headless --path . -s tests/sim_test.gd -- --lot9`, puis la suite complète et `-- --botsonly --bots=16` (secteur et difficulté au choix) pour juger l'équilibrage du foyer.
@@ -1464,9 +1473,10 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
 - Les bouches de métro sont de vraies stations pour 8 / 4 / 4 / 2 / 0 d'entre elles (Halles, Quartier latin, Montmartre, La Défense, Stade de France) ; les autres sont des carrefours.
   Le décor hors du disque de 600 m est toujours dessiné, mais vide.
 - Un port en Rust (gdext) est possible plus tard : la simulation est isolée de l'affichage, ce qui le facilite.
-- **Lieux stratégiques (lot 9) : un seul secteur en a.** Seuls l'Hôtel-Dieu et la Préfecture de Police (Quartier latin) sont inscrits ; aucun hôpital, commissariat ni mairie n'a pu être situé
-  avec certitude dans le disque de 600 m des quatre autres secteurs, et la base de lieux (OpenStreetMap) n'était pas joignable. Le foyer d'infection y est un immeuble de repli, sans nom.
-  Les deux positions ont été recalées à la main sur l'emprise de l'immeuble. Une mairie du Quartier latin (celle du 5e, près du Panthéon) n'a pas pu être distinguée du monument voisin :
-  elle manque. Voir `tools/city/sensitive.py --osm` pour compléter.
+- **Lieux stratégiques (lot 9) : un seul secteur en a.** Seuls quatre lieux du Quartier latin sont inscrits (Hôtel-Dieu, Préfecture de Police, commissariat des 5e et 6e, mairie du 5e) ; les quatre autres
+  secteurs n'ont aucun hôpital, commissariat ni mairie dans leur disque de 600 m (le plus proche est à 600 – 700 m), ou un lieu qu'on n'a pas su situer à l'immeuble près (commissariat de La Défense). Le foyer
+  d'infection y est un immeuble de repli, sans nom. Les positions viennent de recherches web et ont été recalées à la main sur l'emprise de l'immeuble, **sans base de lieux** : Overpass et le géocodeur
+  national (api-adresse.data.gouv.fr) n'ont pas pu être joints depuis l'environnement où ce lot a été écrit (règle réseau ajoutée en fin de session, pas encore appliquée à temps).
+  `python3 tools/city/sensitive.py --fetch` complète le fichier depuis une session où ces deux hôtes sont autorisés (environnement « stryge »).
 - **Le foyer d'infection n'a jamais été joué, et le lot 9 n'a jamais été exécuté** (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
   niveaux ; sa date, sa solidité, sa cadence et sa prime sont des valeurs de départ. Les répliques radio du foyer n'ont pas de voix enregistrée (texte seulement).
