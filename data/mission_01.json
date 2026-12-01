@@ -32,7 +32,8 @@
     {"type": "lost_max", "value": 25, "text": "Perdre moins de 25 civils"},
     {"type": "objectives_min", "value": 3, "text": "Réussir 3 objectifs secondaires sur 5"}
   ],
-  "primary": {"title": "Tenir le secteur jusqu'à l'aube", "text": "Moins de 55 civils perdus avant le lever du jour."},
+  "primary": {"title": "Tenir le secteur jusqu'à l'aube", "text": "Moins de 55 civils perdus avant le lever du jour, et le foyer d'infection rasé."},
+  "boss": {"t": 240, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1200, "site": {"x": 284.9, "z": 48.5}},
   "max_active_objectives": 2,
   "objectives": [
     {"id": "evac_1", "kind": "secondary", "type": "evac", "t": 40, "duration": 120, "count": 3, "min_occ": 6, "zombies": 1, "radius": 400, "title": "Couvrir l'évacuation", "text": "Un immeuble est infiltré : sauvez 3 civils avant la fin du délai.", "reward": {"points": 500}, "max_evac": 300},

@@ -42,6 +42,12 @@ OpenStreetMap (ODbL) ». Les licences n'ont pas été vérifiées au-delà de ce
 avant toute diffusion publique ou commerciale (en particulier l'effet de l'ODbL sur une base de données dérivée, et
 l'absence de licence sur les positions du métro).
 
+## Lieux stratégiques (`data/sensitive.json`)
+
+Positions de lieux publics (Hôtel-Dieu, Préfecture de Police) écrites à la main et recalées sur les immeubles des cartes ci-dessus (faits géographiques : aucun jeu de données tiers n'est
+embarqué pour eux). Les cartes d'où viennent les immeubles gardent leurs licences. Si ce fichier est complété avec un export d'OpenStreetMap (`tools/city/sensitive.py --osm`), les
+lieux ainsi ajoutés viennent d'OpenStreetMap et suivent l'ODbL : « © contributeurs OpenStreetMap » reste à conserver.
+
 ## Voix de la radio (`audio/radio/voices.wav`)
 
 Voix de synthèse produites avec Piper (https://github.com/rhasspy/piper), à partir des modèles français

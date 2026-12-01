@@ -1,0 +1,52 @@
+{
+ "_commentaire": "Lieux stratégiques (hôpitaux, commissariats, mairies) : leurs civils comptent double (pertes et sauvetages), et l'un d'eux peut être le foyer d'infection de la mission (clé « boss » de data/mission_0X.json). Fichier fabriqué par tools/city/sensitive.py : x et z sont le centre de l'immeuble retenu (repère local du secteur, mètres), w, d, h et occ ne servent qu'au contrôle. kinds : libellés et effectif minimal des habitants (relevé à ce nombre au chargement) ; weight : poids des civils d'un lieu stratégique. Seuls les lieux situés dans la zone de jeu (600 m) sont inscrits.",
+ "format": "pnc-sensitive-1",
+ "weight": 2,
+ "kinds": {
+  "hospital": {
+   "name": "Hôpital",
+   "short": "HÔPITAL",
+   "occ_min": 36
+  },
+  "police": {
+   "name": "Commissariat",
+   "short": "POLICE",
+   "occ_min": 24
+  },
+  "townhall": {
+   "name": "Mairie",
+   "short": "MAIRIE",
+   "occ_min": 20
+  }
+ },
+ "sectors": {
+  "quartier_latin": [
+   {
+    "id": "hotel_dieu",
+    "kind": "hospital",
+    "name": "Hôtel-Dieu",
+    "x": 68.1,
+    "z": -420.6,
+    "w": 129.6,
+    "d": 49.9,
+    "h": 23.1,
+    "occ": 0
+   },
+   {
+    "id": "prefecture_police",
+    "kind": "police",
+    "name": "Préfecture de Police",
+    "x": -90.0,
+    "z": -375.5,
+    "w": 127.1,
+    "d": 96.6,
+    "h": 23.1,
+    "occ": 15
+   }
+  ],
+  "montmartre": [],
+  "halles": [],
+  "defense": [],
+  "stade": []
+ }
+}

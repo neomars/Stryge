@@ -42,6 +42,16 @@ La génération est déterministe (graines dans `CFG`) : mêmes sources, mêmes 
    les assauts du secteur 5 les visent grâce à `min_occ` 60 dans `data/mission_05.json`).
 6. **Points d'évacuation** (9 par secteur), **bouches de métro** (8 par secteur), **repères nommés**. Le jeu ne se joue que dans une **zone de 600 m de rayon** (clé `zone` des missions ; centre décalé de 300 m vers le nord pour le Stade de France, entouré d'un grand vide) : `rezone.py` place donc les points d'évacuation (grille 3 × 3 resserrée) et les bouches de métro dans cette zone. Les bouches sont les vraies stations des lignes 1 à 6 et 14 qui s'y trouvent (une ou deux bouches par station, avec leur nom), complétées par des carrefours sans nom : La Défense n'a qu'une station dans ces lignes, le Stade de France aucune (sa station est sur le RER B). `python3 rezone.py` corrige les cartes déjà converties sans refaire la conversion (déterministe, idempotent).
 
+## Lieux stratégiques (`sensitive.py`)
+
+`python3 tools/city/sensitive.py` fabrique `data/sensitive.json` : les hôpitaux, commissariats et mairies dont les civils comptent double dans le jeu, et dont l'un peut être le
+foyer d'infection d'une mission (voir le README du dépôt, « Lieux stratégiques… (lot 9) »). Il relie chaque position (longitude, latitude) à un immeuble des cartes **déjà converties**
+(`data/cities/*.json`, sans refaire la conversion) et n'inscrit que les lieux situés dans la zone de jeu de 600 m. Sources : la liste écrite à la main dans le script (`SITES`) et, en option,
+un export Overpass d'OpenStreetMap (`--osm export.json`, requête indiquée en tête du script ; licence ODbL, attribution à conserver). `--check` n'écrit rien et affiche le rapport
+(lieu gardé, hors zone, doublon ou écarté). Un lieu qu'on ne sait pas situer à l'immeuble près n'est pas inscrit.
+
+État actuel : l'Hôtel-Dieu et la Préfecture de Police (Quartier latin). Les autres secteurs n'ont aucun lieu de ce genre dans leur zone de jeu.
+
 ## Limites connues
 
 - Les hauteurs viennent de la BD TOPO (précision de l'ordre du mètre) ; les toits sont plats (boîtes).

@@ -88,6 +88,7 @@ class P:
 	var exit := false          # civil des rues : son but est une sortie (point d'évacuation) et non un refuge de passage
 	var hid := 0               # infecté : mesures récentes de « caché derrière un immeuble » (0 à 3 ; 2 et plus : verrouillé en rouge)
 	var fear := 0.0            # civil des rues : peur restante (s) ; il court plus vite tant qu'elle dure
+	var wgt := 1               # civil sorti d'un immeuble : poids de son lieu d'origine (2 pour un lieu stratégique : il compte double s'il est sauvé)
 
 	func reset() -> void:
 		kind = 0
@@ -126,6 +127,7 @@ class P:
 		exit = false
 		fear = 0.0
 		hid = 0
+		wgt = 1
 
 
 var ctx
@@ -543,6 +545,7 @@ func spawn_civilian_at_door(b: int) -> bool:
 		return false
 	var city = ctx.city
 	p.kind = K_CIVIL
+	p.wgt = ctx.buildings.weight(b)
 	p.speed = ctx.rng.randf_range(3.6, 4.6) * (1.0 + ctx.mod("civ_speed"))
 	p.hp = 20.0
 	p.heat = ctx.rng.randf_range(0.93, 1.0)
@@ -852,7 +855,7 @@ func _step_civil(p: P, dt: float) -> void:
 	_move(p, dt)
 	if p.arrived:
 		if not p.amb:
-			ctx.director.civilian_saved(1)
+			ctx.director.civilian_saved(p.wgt)
 			_free(p)
 		elif p.exit:
 			amb_out += 1

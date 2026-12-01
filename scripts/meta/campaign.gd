@@ -109,9 +109,15 @@ static func snap(v: float, lo: int, hi: int, step: int) -> int:
 ## La copie porte la clé « difficulty » (le niveau lui-même : id, nom, indicateur d'impact, multiplicateurs de récompense).
 static func apply_difficulty(base: Dictionary, lv: Dictionary) -> Dictionary:
 	var m: Dictionary = base.duplicate(true)
-	var wm := float(lv.get("waves", 1.0))
+	# « zombies » : second multiplicateur d'effectif, en plus de « waves » et de « start » (Recrue : 0,5, deux fois moins d'infectés)
+	var zm := clampf(float(lv.get("zombies", 1.0)), 0.05, 4.0)
+	var wm := float(lv.get("waves", 1.0)) * zm
+	# plancher d'un groupe (3 infectés) et d'un assaut (2) : il baisse dans la même proportion (2 et 1 à ×0,5), sans quoi les petits
+	# groupes ne seraient pas allégés ; il reste 3 et 2 quand le niveau ne touche pas aux effectifs
+	var group_min := clampi(int(round(3.0 * zm)), 2, 3)
+	var assault_min := clampi(int(round(2.0 * zm)), 1, 2)
 	m["max_civilians_lost"] = maxi(int(round(float(base.get("max_civilians_lost", 25)) * float(lv.get("lost", 1.0)))), 1)
-	m["start_zombies"] = maxi(int(round(float(base.get("start_zombies", 30)) * float(lv.get("start", 1.0)))), 0)
+	m["start_zombies"] = maxi(int(round(float(base.get("start_zombies", 30)) * float(lv.get("start", 1.0)) * zm)), 0)
 	m["collateral_weight"] = clampf(float(lv.get("collat", 1.0)), 0.0, 1.0)
 	# vagues réservées à une difficulté plus haute (clé « min_level » : 0 Recrue, 1 Vétéran, 2 Cauchemar) : elles sont retirées
 	var lvl := int(lv.get("index", 1))
@@ -124,13 +130,13 @@ static func apply_difficulty(base: Dictionary, lv: Dictionary) -> Dictionary:
 	for w in m.get("waves", []):
 		match str(w.get("type", "streets")):
 			"assault":
-				w["zombies"] = maxi(int(round(float(w.get("zombies", 4)) * wm)), 2)
+				w["zombies"] = maxi(int(round(float(w.get("zombies", 4)) * wm)), assault_min)
 			"breach":
 				w["count"] = maxi(int(round(float(w.get("count", 1)) * wm)), 1)
 			"special":
 				pass                  # les infectés spéciaux ne suivent pas le multiplicateur d'effectif
 			_:
-				w["count"] = maxi(int(round(float(w.get("count", 10)) * wm)), 3)
+				w["count"] = maxi(int(round(float(w.get("count", 10)) * wm)), group_min)
 	var r: Dictionary = m.get("rules", {})
 	if r.has("zombie_hp"):
 		r["zombie_hp"] = float(r["zombie_hp"]) * float(lv.get("hp", 1.0))

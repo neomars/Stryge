@@ -20,7 +20,7 @@ const TEXT_SCALES := [1.0, 1.3, 1.6]
 const TEXT_NAMES := ["NORMAL", "GRAND", "TRÈS GRAND"]
 const TEXT_DEFAULT := 1
 ## Nom court de chaque priorité (flèche en bord d'écran, carte).
-const PRIO_SHORT := {"raze": "RASER", "door": "PORTE", "defend": "IMMEUBLE", "street": "RUE", "special": "SPÉCIAL", "objective": "OBJECTIF"}
+const PRIO_SHORT := {"boss": "FOYER", "raze": "RASER", "door": "PORTE", "defend": "IMMEUBLE", "street": "RUE", "special": "SPÉCIAL", "objective": "OBJECTIF"}
 const LOSS_SHOW_S := 7.0
 const LOSS_TXT := {
 	"inside": ["dévorés dans un immeuble", "Les infectés sont à l'intérieur : ne rasez que si l'immeuble est perdu."],
@@ -958,9 +958,37 @@ func _draw_markers(sz: Vector2) -> void:
 		var ln0 := _marker_lines(off_b, off_adv)
 		var more := "  (+%d)" % (pointers - 1) if pointers > 1 else ""
 		_edge_pointer(sz, off_sp, off_behind, "%s · %d HAB. · %s M%s" % [ln0[0], bs.occ[off_b], _thousands(d_m), more], off_col)
+	_draw_boss_marker(sz)
 	_draw_priority_marks(sz)
 	_draw_metro_marks(sz)
 	_draw_objective_markers(sz)
+
+
+## Foyer d'infection : le toit cerclé de rouge (même dessin qu'un immeuble à raser) et une étiquette « FOYER » avec le nom du lieu. Hors champ,
+## la grande flèche de la priorité URGENT le désigne : rien de plus ici.
+func _draw_boss_marker(sz: Vector2) -> void:
+	var d = ctx.director
+	if not d.boss_active() or not ctx.buildings.boss_standing():
+		return
+	var b: int = ctx.buildings.boss_b
+	var city = ctx.city
+	var cam: Camera3D = game.cam
+	_draw_raze_outline(b)
+	var wp := Vector3(city.b_cx[b], city.b_h[b] + 6.0, city.b_cz[b])
+	if cam.is_position_behind(wp):
+		return
+	var sp := cam.unproject_position(wp)
+	if not _on_screen(sp, sz, 10.0):
+		return
+	var nm: String = d.boss_name
+	var l1 := "FOYER" if nm == "" else "FOYER · %s" % nm.to_upper()
+	var f1 := 18.0
+	var w1 := _w(l1, f1)
+	var y1 := sp.y - _s(22.0)
+	var rc := Rect2(sp.x - w1 * 0.5, y1 - 0.76 * float(_fs(f1)), w1, 0.98 * float(_fs(f1)))
+	if not _label_blocked(rc):
+		_txt(Vector2(sp.x - _s(150.0), y1), l1, f1, ink_raze, HORIZONTAL_ALIGNMENT_CENTER, _s(300.0))
+		_ptr_rects.append(rc)
 
 
 ## Cadre à double trait (liseré sombre dessous) : lisible sur fond clair comme sur fond sombre.
@@ -1141,7 +1169,7 @@ func _top_note(key: String, h: float) -> void:
 
 ## Couleur d'une priorité : rouge uniquement pour un immeuble à raser, ambre pour tout le reste.
 func _prio_col(kind: String) -> Color:
-	return ink_raze if kind == "raze" else ink_siege
+	return ink_raze if (kind == "raze" or kind == "boss") else ink_siege
 
 
 ## Bandeau URGENT (haut, au centre) : la chose à faire maintenant, où (direction et distance depuis la visée) et avec quelle arme.
@@ -1191,19 +1219,26 @@ func _draw_priority_body(sz: Vector2) -> void:
 	var ty1 := y0 + _s(7.0) + h1 * 0.95
 	var ty2 := ty1 + h2 * 1.35
 	var ty3 := ty2 + h3 * 1.35
-	var bottom := (ty3 if hint != "" else ty2) + _s(8.0)
+	var bossbar: bool = kind == "boss" and ctx.buildings.boss_standing()          # le foyer : jauge de solidité au bas du bandeau
+	var bottom := (ty3 if hint != "" else ty2) + _s(8.0) + (_s(10.0) if bossbar else 0.0)
 	var px := sz.x * 0.5 - pw * 0.5
 	var pulse := 0.5 + 0.5 * sin(ctx.time * 7.0)
 	draw_rect(Rect2(px, y0, pw, bottom - y0), Color(ink_outline.r, ink_outline.g, ink_outline.b, 0.66))
 	if _rec:
 		_text_new.append(Rect2(px - 4.0, y0 - 2.0, pw + 8.0, bottom - y0 + 4.0))        # le cadre entier compte comme du texte : étiquettes et flèches l'évitent
-	var bc := Color(col.r, col.g, col.b, (0.55 + 0.45 * pulse) if kind == "raze" else 0.9)
+	var bc := Color(col.r, col.g, col.b, (0.55 + 0.45 * pulse) if (kind == "raze" or kind == "boss") else 0.9)
 	draw_rect(Rect2(px, y0, pw, bottom - y0), bc, false, 2.5)
 	draw_rect(Rect2(px, y0, _s(8.0), bottom - y0), bc)
 	_txt(Vector2(px, ty1), head, f1, col, HORIZONTAL_ALIGNMENT_CENTER, pw)
 	_txt(Vector2(px, ty2), where, f2, ink_main, HORIZONTAL_ALIGNMENT_CENTER, pw)
 	if hint != "":
 		_txt(Vector2(px, ty3), hint, f3, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, pw)
+	if bossbar:
+		var hp_f: float = ctx.buildings.boss_hp_frac()
+		var bx := px + _s(18.0)
+		var bw := pw - _s(18.0) - _s(12.0)
+		draw_rect(Rect2(bx, bottom - _s(11.0), bw, _s(4.0)), Color(col.r, col.g, col.b, 0.3))
+		draw_rect(Rect2(bx, bottom - _s(11.0), bw * hp_f, _s(4.0)), col)
 	_cy = bottom + _s(10.0)
 
 
@@ -1289,7 +1324,8 @@ func _draw_losses_body(sz: Vector2) -> void:
 			break
 		var a := clampf(minf(age / 0.15, (LOSS_SHOW_S - age) / 1.5), 0.0, 1.0)
 		var txt: Array = LOSS_TXT[str(e["cause"]) + ("_ok" if bool(e.get("ok", false)) else "")]
-		var n: int = int(e["n"])
+		var wt: int = int(e.get("w", 1))
+		var n: int = int(e["n"]) * wt                                # perdus dans un lieu stratégique : ils comptent double
 		var pos: Vector2 = e["pos"]
 		var col := ink_warn
 		col.a *= a
@@ -1314,7 +1350,7 @@ func _draw_losses_body(sz: Vector2) -> void:
 			_txt(Vector2(0.0, y + _s(24.0)), head, 22, col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 			var c2 := ink_main
 			c2.a *= a
-			var l2 := _cap(str(txt[0])) + where
+			var l2 := _cap(str(txt[0])) + where + ((" · LIEU STRATÉGIQUE ×%d" % wt) if wt > 1 else "")
 			_txt(Vector2(0.0, y + _s(48.0)), l2, _fit(l2, 15.0, maxw, 11.0), c2, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 			var c3 := ink_dim
 			c3.a *= a
@@ -1730,7 +1766,11 @@ func _draw_status(sz: Vector2) -> void:
 	if not ctx.city.places.is_empty():
 		var place: String = ctx.city.place_at(gs.aim.x, gs.aim.y)
 		if place != "":
-			_txt(Vector2(24, y), place.to_upper(), _fit(place.to_upper(), 15.0, _s(250.0), 11.0), ink_main)
+			var ptxt := place.to_upper()
+			var sb: int = game.aim_b
+			if sb >= 0 and ctx.buildings.is_strategic(sb):               # lieu stratégique sous le réticule : son genre et son poids
+				ptxt += " · %s ×%d" % [str(ctx.buildings.site(sb).get("label", "")), ctx.buildings.weight(sb)]
+			_txt(Vector2(24, y), ptxt, _fit(ptxt, 15.0, _s(250.0), 11.0), ink_main)
 		y += st
 	if ctx.sound != null and (ctx.sound.muted or ctx.sound.voices_muted):
 		_txt(Vector2(24, y), ctx.sound.status(), 14, ink_warn)
@@ -1929,6 +1969,24 @@ func _draw_map(sz: Vector2) -> void:
 			draw_rect(Rect2(qr - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color(0.0, 0.0, 0.0, 0.8))
 			draw_rect(Rect2(qr - Vector2(4.5, 4.5), Vector2(9.0, 9.0)), C_RAZE)
 			draw_arc(qr, 9.0 + 3.0 * pulse, 0.0, TAU, 24, Color(C_RAZE.r, C_RAZE.g, C_RAZE.b, 0.95), 2.0)
+		# foyer d'infection : même carré rouge, tant qu'il tient (même vidé de ses infectés, il n'est plus dans la liste des immeubles infestés)
+		if ctx.director.boss_active() and ctx.buildings.boss_standing():
+			var qb := _mp(ctx.city.b_cx[ctx.buildings.boss_b], ctx.city.b_cz[ctx.buildings.boss_b])
+			if _in_map(qb):
+				draw_rect(Rect2(qb - Vector2(7.5, 7.5), Vector2(15.0, 15.0)), Color(0.0, 0.0, 0.0, 0.8))
+				draw_rect(Rect2(qb - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), C_RAZE)
+				draw_arc(qb, 11.0 + 3.0 * pulse, 0.0, TAU, 24, Color(C_RAZE.r, C_RAZE.g, C_RAZE.b, 0.95), 2.2)
+		# lieux stratégiques (leurs civils comptent double) : anneau doré, terne une fois le lieu détruit
+		if not ctx.buildings.sites.is_empty():
+			for s in ctx.buildings.sites:
+				var sb: int = s["b"]
+				var qs := _mp(ctx.city.b_cx[sb], ctx.city.b_cz[sb])
+				if not _in_map(qs) or sb == ctx.buildings.boss_b:
+					continue
+				var cs := ink_siege if ctx.buildings.status[sb] == ctx.buildings.ST_OK else ink_dim
+				draw_arc(qs, 6.0, 0.0, TAU, 20, Color(0.0, 0.0, 0.0, 0.6), 3.4)
+				draw_arc(qs, 6.0, 0.0, TAU, 20, cs, 1.6)
+				draw_circle(qs, 1.6, cs)
 	# bouches de métro
 	for mn in ctx.city.metro_nodes:
 		var qm := _mp(ctx.city.nodes[mn].x, ctx.city.nodes[mn].y)
@@ -1963,7 +2021,7 @@ func _draw_map(sz: Vector2) -> void:
 		if kind != "none":
 			var pp: Vector2 = pr["pos"]
 			var qp := _mp(pp.x, pp.y)
-			var pc := C_RAZE if kind == "raze" else Color(1.0, 0.82, 0.4, 1.0)
+			var pc := C_RAZE if (kind == "raze" or kind == "boss") else Color(1.0, 0.82, 0.4, 1.0)
 			var pu := 0.5 + 0.5 * sin(ctx.time * 7.0)
 			if _in_map(qp):
 				if _in_map(aim_p) and aim_p.distance_to(qp) > 12.0:
@@ -2020,6 +2078,10 @@ func _draw_help(sz: Vector2) -> void:
 	]
 	if ctx.lock != null and ctx.lock.level > 0.0:
 		tips.append("Un carré rouge entoure un infecté caché derrière un immeuble : visez-le, le tir est guidé jusqu'à la rue.")
+	if not ctx.buildings.sites.is_empty():
+		tips.append("Un anneau doré sur la carte marque un lieu stratégique (hôpital, commissariat, mairie) : ses civils comptent double.")
+	if ctx.director.boss_state != "none":
+		tips.append("Le foyer d'infection éclôt en pleine nuit : 50 infectés en sortent. Rasez-le au 105 mm avant l'aube, sinon le secteur est perdu.")
 	# mise en page en unités de base (texte « normal »), puis réduite si besoin pour tenir dans l'écran
 	var base_h := 72.0 + (rows.size() - 1) * 22.0 + 34.0 + tips.size() * 20.0
 	var base_w := 700.0

@@ -44,6 +44,7 @@ var lot6_only := false           # --lot6 : seulement les essais des pertes lisi
 var bot_seed0 := 1914           # --seed0=N : première graine des parties du robot (échantillons indépendants)
 var lot7_only := false           # --lot7 : seulement les essais de la priorité urgente, de l'immeuble rouge et du viseur assisté
 var lot8_only := false           # --lot8 : seulement les essais du lot 8 (zone réduite, cadence par arme, métro, civils de la rue, carrés rouges)
+var lot9_only := false           # --lot9 : seulement les essais du lot 9 (lieux stratégiques, foyer d'infection, Recrue à moitié moins d'infectés)
 var probe8 := false              # --probe8 : mesure (sans verdict) du comportement de la foule dans le secteur --sector sur --secs secondes
 var probe_secs := 120.0
 var lot5_only := false          # --lot5 : ne lance que les tests des mutateurs, spéciaux, appuis et modes de jeu (itération rapide)
@@ -179,6 +180,8 @@ func _initialize() -> void:
 			lot7_only = true
 		elif a == "--lot8":
 			lot8_only = true
+		elif a == "--lot9":
+			lot9_only = true
 		elif a == "--probe8":
 			probe8 = true
 		elif a.begins_with("--secs="):
@@ -215,6 +218,11 @@ func _process(_delta: float) -> bool:
 	if probe8:
 		_probe8()
 		quit(0)
+		return true
+	if lot9_only:
+		_test_lot9()
+		print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
+		quit(1 if failures > 0 else 0)
 		return true
 	if lot8_only:
 		_test_lot8()
@@ -261,6 +269,7 @@ func _process(_delta: float) -> bool:
 	_test_readable_losses()
 	_test_urgent_assist()
 	_test_lot8()
+	_test_lot9()
 	_test_idle_game()
 	_test_bot_games()
 	print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
@@ -1070,6 +1079,10 @@ func _mission_problems(m: Dictionary, radio: Dictionary, tag: String) -> Array:
 	var dur := float(m.get("duration_s", 0.0))
 	if dur < 300.0 or int(m.get("max_civilians_lost", 0)) < 1 or int(m.get("start_zombies", -1)) < 0:
 		bad.append("%s : durée ou seuils" % tag)
+	# plancher d'un groupe (3) et d'un assaut (2) : il baisse dans la même proportion que l'effectif quand le niveau l'allège (Recrue : 2 et 1)
+	var zmul := float((m.get("difficulty", {}) as Dictionary).get("zombies", 1.0))
+	var group_min := clampi(int(round(3.0 * zmul)), 2, 3)
+	var assault_min := clampi(int(round(2.0 * zmul)), 1, 2)
 	var last := -1.0
 	var events := {"streets": "new_group", "assault": "assault", "breach": "breach", "metro": "new_group_metro"}
 	for w in m["waves"]:
@@ -1084,9 +1097,9 @@ func _mission_problems(m: Dictionary, radio: Dictionary, tag: String) -> Array:
 		last = float(w["t"])
 		if ty == "metro" and not has_metro:
 			bad.append("%s : vague métro dans une ville sans métro" % tag)
-		if ty == "assault" and int(w.get("zombies", 0)) < 2:
+		if ty == "assault" and int(w.get("zombies", 0)) < assault_min:
 			bad.append("%s : assaut trop faible" % tag)
-		if (ty == "streets" or ty == "metro") and int(w.get("count", 0)) < 3:
+		if (ty == "streets" or ty == "metro") and int(w.get("count", 0)) < group_min:
 			bad.append("%s : groupe trop petit" % tag)
 		if ty == "special":
 			var zt := str(w.get("zt", ""))
@@ -1106,6 +1119,17 @@ func _mission_problems(m: Dictionary, radio: Dictionary, tag: String) -> Array:
 	var tg: Array = m.get("score_targets", [])
 	if tg.size() != 4 or not (float(tg[0]) < float(tg[1]) and float(tg[1]) < float(tg[2]) and float(tg[2]) < float(tg[3])):
 		bad.append("%s : seuils de notes" % tag)
+	# foyer d'infection (boss) : date dans la nuit avec au moins deux minutes pour le raser, 50 infectés, solidité, cadence, prime, immeuble de repli
+	var bj = m.get("boss", {})
+	if typeof(bj) != TYPE_DICTIONARY or (bj as Dictionary).is_empty():
+		bad.append("%s : pas de foyer d'infection (clé boss)" % tag)
+	else:
+		var bt := float(bj.get("t", 0.0))
+		var bsite = bj.get("site", {})
+		if bt < 90.0 or bt > dur - 120.0 or int(bj.get("zombies", 0)) != 50 or float(bj.get("hp_mult", 0.0)) < 1.0 \
+				or float(bj.get("burst_s", 0.0)) <= 0.0 or int(bj.get("points", -1)) < 0 \
+				or typeof(bsite) != TYPE_DICTIONARY or not (bsite as Dictionary).has("x") or not (bsite as Dictionary).has("z"):
+			bad.append("%s : foyer d'infection mal décrit (%s)" % [tag, str(bj)])
 	for pb in _objective_problems(m, radio):
 		bad.append("%s : %s" % [tag, pb])
 	return bad
@@ -3722,6 +3746,9 @@ func _bot_choose(ctx) -> Dictionary:
 				alp = q
 	if alp != null:
 		return {"pos": alp.pos, "weapon": 1, "zombie": alp}
+	# 0 quater. foyer d'infection : le 105 mm, avant tout le reste (le bandeau URGENT le dit au joueur)
+	if ctx.director.boss_active() and bs.boss_standing() and ctx.arms.ammo[2] >= 1.0:
+		return {"pos": Vector2(ctx.city.b_cx[bs.boss_b], ctx.city.b_cz[bs.boss_b]), "weapon": 2}
 	# 1. immeuble débordé -> 105 mm, mais seulement si cela coûte peu de civils (un humain ne rase pas une tour de 35 habitants
 	#    pour quatre infectés : le dégât collatéral dépasserait ce que ceux-ci mangeraient) ou si l'infection va déborder
 	var best_b := -1
@@ -4618,3 +4645,217 @@ func _lot8_lock() -> void:
 	var sr = cr2.arms.shells[0] if cr2.arms.shells.size() > 0 else null
 	_check(alert and sr != null and sr.b == hb, "sur un immeuble à raser (rouge), l'obus n'est pas détourné : il le frappe (immeuble %d)" % hb)
 	_check(alert and not cr2.lock.aim_guided(hb, r40), "sur un immeuble à raser, le viseur n'annonce pas de tir guidé")
+
+
+# ---------------------------------------------------------------- lot 9 : lieux stratégiques, foyer d'infection, Recrue
+
+## Secteur de la campagne, directeur en cours.
+func _world9(sector_id: String = "mission_01", level_id: String = "veteran"):
+	var c = _make_sector_world(sector_id, level_id)
+	c.director.start()
+	return c
+
+
+## Immeuble du lieu stratégique d'identifiant `id` (-1 s'il n'y est pas).
+func _site_b9(bs, id: String) -> int:
+	for s in bs.sites:
+		if str(s["id"]) == id:
+			return int(s["b"])
+	return -1
+
+
+## Saute à `t` secondes avant l'éclosion du foyer, sans les vagues (seuls les infectés du foyer comptent), puis fait un pas de 0,1 s.
+func _boss_start9(c) -> void:
+	var d = c.director
+	d._wi = d.waves.size()
+	d.t = float(d.boss["t"]) - 0.05
+	_sim(c, 0.1)
+
+
+func _test_lot9() -> void:
+	print("# lot 9 : lieux stratégiques (compte double), foyer d'infection (boss), Recrue à moitié moins d'infectés")
+	_lot9_data()
+	_lot9_double()
+	_lot9_boss()
+	_lot9_recruit()
+
+
+## data/sensitive.json : chaque lieu retrouve son immeuble, dans la zone de jeu ; les cinq missions décrivent un foyer.
+func _lot9_data() -> void:
+	var cfg: Dictionary = _json("res://data/sensitive.json")
+	var kinds: Dictionary = cfg.get("kinds", {})
+	var d = Defs.load_all()
+	var bad: Array = []
+	var n_sites := 0
+	for sc in d.sectors:
+		var sid := str(sc["id"])
+		var base: Dictionary = Campaign.load_mission(d, sid)
+		var file := str(base["city"].get("file", ""))
+		var c = _make_sector_world(sid)
+		var wanted: Array = (cfg.get("sectors", {}) as Dictionary).get(file, [])
+		var bs = c.buildings
+		if bs.sites.size() != wanted.size():
+			bad.append("%s : %d lieu(x) chargé(s) pour %d inscrit(s)" % [sid, bs.sites.size(), wanted.size()])
+		for s in bs.sites:
+			var b: int = s["b"]
+			if not kinds.has(str(s["kind"])) or bs.occ[b] < int(kinds[str(s["kind"])].get("occ_min", 0)) or bs.weight(b) != 2:
+				bad.append("%s : lieu %s mal chargé" % [sid, str(s["name"])])
+			if not c.in_zone(Vector2(c.city.b_cx[b], c.city.b_cz[b])):
+				bad.append("%s : %s hors de la zone de jeu" % [sid, str(s["name"])])
+			if c.city.place_at(c.city.b_cx[b], c.city.b_cz[b]) == "":
+				bad.append("%s : %s sans nom de repère" % [sid, str(s["name"])])
+			n_sites += 1
+		var bj: Dictionary = base.get("boss", {})
+		var st: Dictionary = bj.get("site", {})
+		var sb: int = bs.building_at(float(st.get("x", 1.0e9)), float(st.get("z", 1.0e9)))
+		if sb < 0 or not c.in_zone(Vector2(c.city.b_cx[sb], c.city.b_cz[sb]), -30.0):
+			bad.append("%s : l'immeuble de repli du foyer n'existe pas ou sort de la zone" % sid)
+	_check(bad.is_empty() and n_sites >= 2 and int(cfg.get("weight", 0)) == 2,
+			"lieux stratégiques : %d lieu(x) retrouvé(s) dans leur zone, poids 2, immeuble de repli du foyer valide dans les 5 secteurs %s" % [n_sites, str(bad)])
+	var lat = _make_sector_world("mission_01")
+	var names: Array = []
+	for s in lat.buildings.sites:
+		names.append(str(s["name"]))
+	_check(names.has("Hôtel-Dieu") and names.has("Préfecture de Police") and lat.city.place_at(lat.city.b_cx[_site_b9(lat.buildings, "hotel_dieu")], lat.city.b_cz[_site_b9(lat.buildings, "hotel_dieu")]) == "Hôtel-Dieu",
+			"Quartier latin : l'Hôtel-Dieu et la Préfecture de Police sont des lieux stratégiques, et le nom du lieu est un repère (%s)" % str(names))
+	var gen = _make_world(1914)
+	_check(gen.buildings.sites.is_empty() and gen.director.boss_state == "none",
+			"une ville générée n'a ni lieu stratégique ni foyer d'infection")
+
+
+## Compte double : pertes, score, civils ensevelis et civils sauvés d'un lieu stratégique.
+func _lot9_double() -> void:
+	var sc_cfg: Dictionary = _json("res://data/scoring.json")["points"]
+	var c = _world9("mission_01", "veteran")
+	var bs = c.buildings
+	var d = c.director
+	var hd := _site_b9(bs, "hotel_dieu")
+	var bo := -1
+	for b in c.city.building_count():
+		if bs.occ[b] >= 5 and not bs.is_strategic(b) and bs.status[b] == bs.ST_OK:
+			bo = b
+			break
+	_check(hd >= 0 and bo >= 0 and bs.weight(hd) == 2 and bs.weight(bo) == 1 and bs.occ[hd] >= 36,
+			"l'Hôtel-Dieu pèse 2 et compte au moins 36 habitants (%d), un immeuble ordinaire pèse 1" % bs.occ[hd])
+	var p0: int = c.score.points
+	d.civilian_lost(1, "inside", Vector2(c.city.b_cx[bo], c.city.b_cz[bo]), bo)
+	var p_ord: int = c.score.points - p0
+	_check(d.lost == 1 and d.eaten == 1 and p_ord == int(sc_cfg["civ_eaten"]), "un civil dévoré dans un immeuble ordinaire : 1 perte, %d points" % p_ord)
+	var p1: int = c.score.points
+	d.civilian_lost(1, "inside", Vector2(c.city.b_cx[hd], c.city.b_cz[hd]), hd)
+	var p_hd: int = c.score.points - p1
+	_check(d.lost == 3 and d.eaten == 2 and d.lost_by["inside"] == 3 and d.dead_by["inside"] == 2 and p_hd == 2 * p_ord and int(d.loss_events.back()["w"]) == 2,
+			"un civil dévoré à l'Hôtel-Dieu compte double : 2 pertes sur le seuil (total %d), 2 morts comptés pour 2 (%d), score double (%d points)" % [d.lost, d.eaten, p_hd])
+	# immeuble rasé avec ses civils : bavure doublée dans le seuil, morts réels dans les compteurs
+	var c2 = _world9("mission_01", "veteran")
+	c2.director.collateral_weight = 1.0
+	var pp := _site_b9(c2.buildings, "prefecture_police")
+	var n_pp: int = c2.buildings.occ[pp]
+	c2.buildings.destroy(pp)
+	var dd = c2.director
+	_check(n_pp >= 24 and dd.collateral == n_pp and dd.dead_by["razed"] == n_pp and dd.lost_by["razed"] == 2 * n_pp and dd.lost == 2 * n_pp
+			and c2.score.points == 2 * n_pp * int(sc_cfg["civ_collateral"]),
+			"la Préfecture de Police rasée avec ses %d civils : %d morts, %d pertes comptées, %d points" % [n_pp, dd.collateral, dd.lost, c2.score.points])
+	# civils sauvés : celui qui sort d'un lieu stratégique garde son poids jusqu'à l'évacuation
+	var c3 = _world9("mission_01", "veteran")
+	var hd3 := _site_b9(c3.buildings, "hotel_dieu")
+	var spawned: bool = c3.crowd.spawn_civilian_at_door(hd3)
+	var wgt := 0
+	for i in c3.crowd.MAX_P:
+		var q = c3.crowd.pool[i]
+		if q.alive and q.kind == c3.crowd.K_CIVIL and not q.amb:
+			wgt = q.wgt
+	var s0: int = c3.director.saved
+	c3.director.civilian_saved(wgt)
+	_check(spawned and wgt == 2 and c3.director.saved == s0 + 2 and int(c3.score.st["saved"]) == 2,
+			"un civil sorti de l'Hôtel-Dieu porte le poids 2 : sauvé, il compte pour 2 (%d)" % c3.director.saved)
+
+
+## Foyer d'infection : éclosion, 50 infectés par la porte, priorité URGENT, victoire seulement s'il est rasé.
+func _lot9_boss() -> void:
+	var c = _world9("mission_01", "veteran")
+	var d = c.director
+	var bs = c.buildings
+	_check(d.boss_state == "pending" and int(d.boss.get("zombies", 0)) == 50 and not bs.boss_standing(),
+			"Quartier latin : un foyer d'infection est prévu à t = %d s, 50 infectés, pas encore éclos" % int(d.boss.get("t", 0)))
+	_boss_start9(c)
+	var b: int = d.boss_b
+	_check(d.boss_state == "active" and bs.is_strategic(b) and bs.zin[b] == 50 and bs.occ[b] == 0 and bs.boss_hp0 >= 400.0 and bs.is_raze_alert(b) and bs.boss_standing(),
+			"éclosion : un lieu stratégique est le foyer (%s), vidé de ses civils, 50 infectés dedans, %d points de vie (4 fois un immeuble de sa hauteur), en rouge" % [d.boss_name, int(bs.boss_hp0)])
+	d.prio.refresh()
+	var pr: Dictionary = d.urgent()
+	_check(str(pr["kind"]) == "boss" and int(pr["level"]) == 6 and int(pr["b"]) == b and int(pr["weapon"]) == 2 and d.boss_summary()["on"],
+			"le bandeau URGENT désigne le foyer (niveau %d, 105 mm) : %s" % [int(pr["level"]), str(pr["hint"])])
+	_check(_radio_said(c, "foyer d'infection"), "la radio annonce le foyer")
+	for i in 320:
+		_sim(c, 0.1)
+	var abroad: int = c.crowd.n_zombies + bs.zombies_inside()        # dans la rue ou déjà entrés dans un immeuble voisin
+	_check(bs.zin[b] == 0 and abroad >= 50 and d.state == "running", "en 32 s les 50 infectés sont sortis par la porte du foyer (%d dehors ou dans les immeubles voisins, %d restent dedans)" % [abroad, bs.zin[b]])
+	_check(bs.is_raze_alert(b) and d.boss_active() and str(d.urgent()["kind"]) == "boss", "vidé de ses infectés, le foyer reste l'urgence tant qu'il tient")
+	# l'aube se lève sur un foyer debout : le secteur est perdu
+	d.t = d.duration - 0.05
+	_sim(c, 0.1)
+	_check(d.state == "lost" and d.end_reason.contains("foyer"), "à l'aube, un foyer encore debout fait perdre le secteur (%s)" % d.end_reason)
+	# raser le foyer : prime, infectés restés dedans tués, victoire à l'aube
+	var c2 = _world9("mission_01", "veteran")
+	_boss_start9(c2)
+	var b2: int = c2.director.boss_b
+	var kills0: int = c2.director.kills
+	c2.buildings.damage(b2, c2.buildings.hp[b2] + 1.0)
+	var d2 = c2.director
+	_check(d2.boss_state == "destroyed" and c2.buildings.status[b2] != c2.buildings.ST_OK and int(c2.score.st["boss_points"]) == 1200 and d2.kills - kills0 >= 45,
+			"foyer rasé : prime de 1 200 points, les %d infectés restés dedans sont tués" % (d2.kills - kills0))
+	d2.t = d2.duration - 0.05
+	_sim(c2, 0.1)
+	var res: Dictionary = c2.score.result
+	var line_ok := false
+	for bn in res.get("bonuses", []):
+		if str(bn[0]) == "Foyer d'infection rasé" and int(bn[1]) == 1200:
+			line_ok = true
+	_check(d2.state == "won" and str(res["boss"]["state"]) == "destroyed" and line_ok,
+			"foyer rasé : la nuit se gagne, le bilan porte la prime du foyer (%s)" % str(res.get("boss", {})))
+	# secteur sans lieu stratégique dans sa zone : l'immeuble de repli de la mission
+	var c3 = _world9("mission_02", "veteran")
+	_boss_start9(c3)
+	var st: Dictionary = c3.director.boss.get("site", {})
+	_check(c3.buildings.sites.is_empty() and c3.director.boss_state == "active" and c3.director.boss_b == c3.buildings.building_at(float(st["x"]), float(st["z"])),
+			"Montmartre : aucun lieu stratégique dans la zone, le foyer est l'immeuble de repli de la mission")
+	# pas de foyer dans la Nuit blanche
+	var ce = _endless_world("mission_01")
+	_check(ce.director.boss_state == "none", "Nuit blanche : pas de foyer d'infection")
+
+
+## Recrue : deux fois moins d'infectés dans les vagues ; Vétéran et Cauchemar inchangés ; le foyer garde ses 50.
+func _lot9_recruit() -> void:
+	var d = Defs.load_all()
+	var rec: Dictionary = d.level("recruit")
+	var full: Dictionary = rec.duplicate(true)
+	full["zombies"] = 1.0
+	var bad: Array = []
+	var ratios: Array = []
+	for sc in d.sectors:
+		var base: Dictionary = Campaign.load_mission(d, str(sc["id"]))
+		var a: Dictionary = Campaign.apply_difficulty(base, rec)
+		var b: Dictionary = Campaign.apply_difficulty(base, full)
+		var r := float(_zombie_load(a)) / float(_zombie_load(b))
+		ratios.append(snappedf(r, 0.01))
+		if r > 0.62 or r < 0.35:
+			bad.append("%s %.2f" % [str(sc["id"]), r])
+		if int(a["boss"]["zombies"]) != 50:
+			bad.append("%s : le foyer ne doit pas suivre le multiplicateur" % str(sc["id"]))
+		for w in a["waves"]:
+			var ty := str(w.get("type", ""))
+			if (ty == "streets" or ty == "metro") and int(w["count"]) < 2:
+				bad.append("%s : groupe sous le plancher de la Recrue" % str(sc["id"]))
+	_check(bad.is_empty(), "Recrue : environ deux fois moins d'infectés qu'avec les mêmes réglages sans « zombies » (rapports %s) %s" % [str(ratios), str(bad)])
+	var m1: Dictionary = Campaign.load_mission(d, "mission_01")
+	var rm: Dictionary = Campaign.apply_difficulty(m1, rec)
+	var vm: Dictionary = Campaign.apply_difficulty(m1, d.level("veteran"))
+	var floors_ok := true
+	for w in vm["waves"]:
+		var ty2 := str(w.get("type", ""))
+		if (ty2 == "streets" or ty2 == "metro") and int(w["count"]) < 3:
+			floors_ok = false
+	_check(int(rm["start_zombies"]) == 4 and int(vm["start_zombies"]) == 10 and floors_ok and float(rec["zombies"]) == 0.5 and float(d.level("veteran")["zombies"]) == 1.0
+			and float(d.level("nightmare")["zombies"]) == 1.0,
+			"secteur 1 : 4 infectés au départ en Recrue (10 en Vétéran), planchers de 3 par groupe inchangés en Vétéran")

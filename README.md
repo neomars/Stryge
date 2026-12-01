@@ -47,6 +47,8 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 | Pertes lisibles : bandeau « N civils perdus » avec la cause, la direction et la distance, compteur détaillé (immeubles, rue, tirs, rasés), conseil **RASER : OUI / NON** sous la visée et sur chaque immeuble menacé, explications à la radio, détail au bilan | fait |
 | Savoir quoi faire maintenant : bandeau **URGENT** (quoi, où, avec quelle arme), immeuble à raser **rouge** dans la scène, sur le cadre et sur la minicarte, viseur attiré vers la zone urgente **en Recrue seulement**, texte de l'écran de jeu agrandi (3 tailles, touche T) | fait ; **jamais joué par un humain** (voir « Limites connues ») |
 | Zone de jeu réduite de moitié (disque de 600 m de rayon) : vagues, objectifs, évacuations et bouches de métro ramenés dedans | fait ; c'est **ma lecture de « périmètre ÷ 2 »**, voir « Zone réduite… (lot 8) » |
+| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; lieux réels **dans le seul Quartier latin** (Hôtel-Dieu, Préfecture de Police), immeuble de repli dans les quatre autres secteurs ; **jamais joué, essais du lot 9 non exécutés** (voir « Lieux stratégiques… (lot 9) ») |
+| Recrue : deux fois moins d'infectés dans les vagues | fait (clé `zombies` de `data/difficulty.json`) |
 | Carré rouge sur les infectés cachés derrière un immeuble (Recrue et Vétéran), tir guidé jusqu'à la rue | fait ; **jamais joué par un humain** |
 | Rechargement propre à chaque arme : changer d'arme n'attend plus | fait |
 | Groupes d'infectés qui sortent du métro et errent dans les rues (cinq secteurs), moins d'infectés qui cherchent une porte | fait |
@@ -489,6 +491,65 @@ et file vers la sortie qui l'éloigne le plus de lui ; s'il est acculé, il fuit
   ni des carrés ni des obus guidés (il vise lui-même ce qu'il voit) : les chiffres d'équilibrage mesurent l'effet de l'ensemble « zone, chercheurs de porte,
   métro, civils des rues », sans séparer la part de chacun, et **pas l'aide du carré rouge**.
 
+### Lieux stratégiques, foyer d'infection (boss) et Recrue à moitié moins d'infectés (lot 9)
+
+Trois demandes, traitées ensemble : situer sur les cartes des lieux sensibles (hôpitaux, commissariats, mairies) qui comptent double parce qu'ils sont
+stratégiques ; en Recrue, multiplier le nombre d'infectés par 0,5 ; faire du « boss » de la nuit l'un de ces lieux, infecté, d'où sortent 50 infectés
+et qu'il faut détruire. Les trois choix d'interprétation sont donnés plus bas : ce sont les miens, à confirmer.
+
+**Lieux stratégiques** (`data/sensitive.json`, fabriqué par `tools/city/sensitive.py`, lu par `scripts/sim/sensitive.gd` et `BuildingSystem`).
+- Par secteur, une liste de lieux `{id, kind (hospital, police, townhall), name, x, z}` : `x` et `z` sont le **centre de l'immeuble** de la carte (les champs `w`, `d`,
+  `h`, `occ` ne servent qu'au contrôle). `kinds` donne le libellé et l'effectif minimal des habitants (hôpital 36, commissariat 24, mairie 20 : un hôpital vide ne
+  serait pas stratégique) ; `weight` vaut 2. Le fichier n'est lu que sur une **vraie carte de secteur** (`meta.sector` du fichier de ville) : une ville générée
+  (`--style`, `--size`) n'a pas de lieu stratégique.
+- **Compte double.** Un civil **dévoré** dans un lieu stratégique compte pour 2 dans le seuil de pertes et vaut 2 fois le prix d'un civil dévoré dans le score ;
+  les civils **ensevelis** sous un lieu rasé comptent aussi double (seuil et score) ; un civil **sorti** d'un lieu stratégique qui atteint l'évacuation compte pour 2
+  sauvés. Les décomptes de morts (`Director.eaten`, `dead_by`) gardent le vrai nombre de civils. À l'écran : « −2 » et « LIEU STRATÉGIQUE ×2 » sur l'événement de perte.
+- **À l'écran.** Le nom du lieu est un repère (nom affiché sous la visée, avec son genre et son poids : « HÔTEL-DIEU · HÔPITAL ×2 »), un **anneau doré** le marque sur la
+  minicarte (terne une fois le lieu détruit), le briefing les liste.
+- **Où sont-ils.** `tools/city/sensitive.py` relie une position (longitude, latitude) à l'immeuble de la carte et ne garde que les lieux **dans le disque de jeu de 600 m**.
+  **Quartier latin : l'Hôtel-Dieu (hôpital) et la Préfecture de Police (commissariat).** Dans les quatre autres secteurs, aucun hôpital, commissariat ni mairie n'a pu être
+  situé dans le disque : les plus proches sont à plus de 700 m (mairie du 18e et hôpital Lariboisière pour Montmartre ; l'Hôtel de Ville de Paris est à 689 m du centre du
+  Quartier latin, donc 12 m hors zone). Hors du disque, ni infectés ni civils n'apparaissent et la visée n'accède pas : un lieu hors zone ne servirait à rien. Les positions
+  des deux lieux du Quartier latin ont été **recalées à la main sur leur immeuble** (emprise reconnue sur la carte, à côté de Notre-Dame et du Palais de Justice), car aucune base de
+  lieux n'était joignable depuis l'environnement où ce lot a été écrit (Overpass, IGN, géocodeurs : tous refusés par le réseau). Pour compléter avec OpenStreetMap, lancer la
+  requête indiquée en tête de `tools/city/sensitive.py` sur overpass-turbo.eu, enregistrer le JSON, puis `python3 tools/city/sensitive.py --osm export.json` (attribution ODbL,
+  voir `THIRD_PARTY_NOTICES.md`) ; vérifier chaque ligne du rapport (un point d'OSM tombe parfois sur le monument voisin).
+
+**Foyer d'infection (boss).** Clé `boss` de chaque mission (`{t, zombies, hp_mult, burst_s, points, site}`) ; `Director` (éclosion, victoire), `BuildingSystem` (sortie des infectés,
+solidité), `Priority` (bandeau URGENT).
+- À la date `t` (4:00 aux secteurs 1 à 3, 4:20 à La Défense, 4:40 au Stade de France), **un lieu stratégique du secteur** (tiré avec le générateur du scénario : le défi du jour a donc le
+  même foyer pour tous) devient le foyer ; **à défaut, l'immeuble `site` de la mission** (le plus grand immeuble habité de taille raisonnable — 8 à 40 habitants, forme compacte — à moins de 420 m du centre de la zone, hors monuments, gares et stade, relevé une fois
+  pour toutes sur la carte : aucun nom n'est inventé, le bandeau dit seulement « FOYER »). Ses habitants sont déjà perdus (ils ne comptent ni en pertes ni en bavure), **50 infectés** sont dedans et sortent par la porte, un toutes les 0,5 s, et le
+  bâtiment est **4 fois plus solide** qu'un immeuble de sa hauteur (au moins quatre obus de 105 mm). Le 50 ne suit **pas** le multiplicateur de la Recrue.
+- Rouge dans la scène, sur son cadre et sur la minicarte ; bandeau **URGENT de niveau 6** (« RASEZ LE FOYER », solidité restante, infectés encore dedans), au-dessus de toute autre urgence ;
+  le viseur assisté de la Recrue s'y porte. La radio l'annonce et rappelle à 90 s et 30 s de l'aube, **en texte seulement** : les voix de la radio sont des enregistrements, et aucune
+  réplique n'a été enregistrée pour cet événement.
+- **La nuit ne se gagne que si le foyer est rasé** : à l'aube, un foyer debout fait perdre le secteur (« Le foyer d'infection n'a pas été rasé »). Le raser tue les infectés restés dedans,
+  rapporte la prime `points` (1 200 ; 1 500 aux secteurs 4 et 5), ajoutée au bilan (« Foyer d'infection rasé ») ; le débriefing indique « rasé » ou « debout ».
+- Pas de foyer en Nuit blanche, sur une ville générée, ni si aucun immeuble n'est possible. Le robot d'essai le rase au 105 mm dès qu'il a éclos.
+
+**Recrue.** Nouvelle clé `zombies` dans `data/difficulty.json` (0,5 en Recrue, 1 ailleurs), appliquée **en plus** de `waves` et `start` (0,7 × 0,5 = 0,35 : deux fois moins d'infectés
+qu'avant). Les planchers d'un groupe (3 infectés) et d'un assaut (2) baissent dans la même proportion (2 et 1), sans quoi les petits groupes n'auraient pas été allégés ; ceux des objectifs de
+chasse (10 infectés) et d'interception (8) ne bougent pas, la radio ne sait pas en dire moins. Mesure sur les cinq missions (infectés de départ, vagues, assauts, brèches : `_zombie_load`) :
+**0,49 à 0,59 de l'ancien total de la Recrue** (le reste vient des vagues spéciales, que la Recrue n'a pas toutes, et des brèches, qui gardent un plancher de 1). Vétéran et Cauchemar sont
+inchangés. Avec le foyer, la nuit entière a **plus** d'infectés qu'avant au secteur 1 en Recrue (34 + 50 contre 69).
+
+**Interprétations à confirmer.** (1) « Compter double » : j'ai retenu les civils perdus **et** sauvés, dans le seuil de pertes et dans le score, pas les récompenses d'objectifs. (2) Le foyer
+est « du niveau » : il existe aux trois difficultés et il est **obligatoire** pour gagner ; le désactiver en Vétéran ou en Cauchemar demanderait une clé `boss` par niveau dans
+`data/difficulty.json` (pas faite). (3) « Multiplie par 0,5 » : appliqué à l'effectif **actuel** de la Recrue, pas remplacé par 0,5 (qui aurait donné 0,5 au lieu de 0,35).
+Réglages : `t`, `hp_mult`, `burst_s`, `points`, `site` dans les missions ; `occ_min` et `weight` dans `data/sensitive.json`.
+
+#### Ce qui est vérifié, et ce qui ne l'est pas (lot 9)
+
+- **Vérifié** : la syntaxe des 42 scripts (analyseur `gdparse` de gdtoolkit 4.5.0 : syntaxe seulement, pas les types) ; les données (JSON valides, `tools/city/sensitive.py`
+  reproduit `data/sensitive.json`, les deux lieux retrouvent leur immeuble, dans la zone) ; l'effectif de la Recrue (calcul Python qui reprend `apply_difficulty` sur les cinq missions).
+- **Non vérifié : aucune exécution du jeu.** Le moteur n'a pas pu être lancé dans l'environnement où ce lot a été écrit (le lancement du binaire a été refusé). Les essais du lot 9
+  (`tests/sim_test.gd`, `_test_lot9`), la suite complète, les parties du robot avec un foyer et les captures **n'ont pas été exécutés**. À lancer avant de s'y fier :
+  `godot --headless --path . -s tests/sim_test.gd -- --lot9`, puis la suite complète et `-- --botsonly --bots=16` (secteur et difficulté au choix) pour juger l'équilibrage du foyer.
+- **Jamais joué par un humain** : solidité (×4), cadence (une sortie par 0,5 s), date (4:00), prime et obligation de raser le foyer sont des valeurs de départ. En Recrue, le foyer est le
+  seul moment où le joueur doit passer au 105 mm sous pression : à surveiller.
+
 ## Score, séries, étoiles et notes
 
 La mission se termine par un **débriefing** : note (S, A, B, C ou D), étoiles (trois par mission), score, décompte détaillé
@@ -685,6 +746,7 @@ Les nombres que la radio doit prononcer (infectés à neutraliser, taille des gr
 |---|---|---|---|
 | Effectif des vagues, des assauts, des renforts et des objectifs de chasse | ×0,7 | ×0,8 | ×1 |
 | Infectés présents au départ | ×0,7 | ×0,8 | ×1 |
+| Second multiplicateur d'effectif (`zombies`), appliqué aux deux lignes précédentes ; les planchers d'un groupe (3) et d'un assaut (2) baissent dans la même proportion, ceux des objectifs de chasse ne bougent pas (voir « Lieux stratégiques… (lot 9) ») | **×0,5** | ×1 | ×1 |
 | Seuil de civils perdus | ×1,6 | ×1,35 | ×1 |
 | Points de vie des infectés | ×0,8 | ×0,9 | ×1 |
 | Part de coureurs | ×0,3 | ×0,6 | ×1 (plafonnée à 70 %) |
@@ -1099,10 +1161,12 @@ scenes/main.tscn         scène unique, tout est construit par le code
 data/cities/             les cinq cartes réelles (format pnc-city-2)
 data/                    armes, radio, score, progression, atelier, médailles, cosmétiques, campagne (campaign.json), difficultés
                          (difficulty.json), infectés spéciaux (zombies.json), appuis (supports.json), mutateurs (mutators.json),
-                         défi du jour et Nuit blanche (modes.json) et une mission par secteur (mission_01.json à mission_05.json)
+                         défi du jour et Nuit blanche (modes.json), lieux stratégiques (sensitive.json) et une mission par secteur
+                         (mission_01.json à mission_05.json, avec leur foyer d'infection : clé boss)
 audio/                   sons d'armes (sfx/) et banque de voix radio (radio/), produits par tools/audio/
 docs/                    captures d'écran illustrant ce fichier (produites par le pilote automatique et le banc d'essai)
-tools/city/              convertisseur des cartes réelles : make_city.py, landmarks.py, rezone.py (points d'évacuation et bouches de métro dans la zone de jeu), README.md
+tools/city/              convertisseur des cartes réelles : make_city.py, landmarks.py, rezone.py (points d'évacuation et bouches de métro dans la zone de jeu),
+                         sensitive.py (lieux stratégiques : fabrique data/sensitive.json), README.md
                          (outils de développement, pas lus par le jeu)
 tools/audio/             générateurs : make_sfx.py, make_voices.py, dsp.py (outils de développement, pas lus par le jeu)
 shaders/                 rendu thermique : sol, immeubles, personnages, particules d'explosion (éclats, étincelles,
@@ -1113,7 +1177,8 @@ scripts/world/           ville : données (formats pnc-city-1 et 2), générateu
                          graphe routier, rendu,
                          maillage de personnage (human_mesh.gd : 13 os, accessoires)
 scripts/sim/             simulation : immeubles, foule (dont les infectés spéciaux et le leurre sonore), réalisateur (vagues, règles,
-                         calendrier de la Nuit blanche), priorité du moment (priority.gd : ce qu'il faut faire maintenant)
+                         calendrier de la Nuit blanche, foyer d'infection), priorité du moment (priority.gd : ce qu'il faut faire maintenant),
+                         sensitive.gd (lecture des lieux stratégiques)
 scripts/meta/            score.gd (points, séries, étoiles, notes), objectives.gd (objectifs), defs.gd (chargement et validation des
                          données de progression et de campagne), profile.gd (profil : XP, grades, crédits, atelier, médailles,
                          cosmétiques, records par secteur, sauvegarde), upgrades.gd (effets des améliorations : armes modifiées et
@@ -1247,7 +1312,8 @@ godot --headless --path . -s tests/sim_test.gd -- --bots=8
 #             pertes lisibles et du conseil « raser »), --lot7 (ne lance que les tests de la priorité urgente, de l'immeuble rouge,
 #             du viseur assisté de la Recrue et de la taille du texte), --lot8 (ne lance que les tests de la zone réduite, du rechargement par arme,
 #             des groupes du métro, des civils des rues et des carrés rouges), --probe8 (mesure sans verdict : la foule du secteur --sector pendant
-#             --secs secondes, avec un décompte toutes les 10 s)
+#             --secs secondes, avec un décompte toutes les 10 s), --lot9 (ne lance que les tests des lieux stratégiques, du foyer d'infection et de la
+#             Recrue à moitié moins d'infectés)
 #   mesures, sans tests : --vis (part des rues et des portes visibles depuis l'orbite, par secteur) et --idle (temps que
 #             met un secteur à tomber si le joueur ne fait rien, sur six graines)
 # exemple : équilibrage de La Défense en Cauchemar
@@ -1398,3 +1464,9 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
 - Les bouches de métro sont de vraies stations pour 8 / 4 / 4 / 2 / 0 d'entre elles (Halles, Quartier latin, Montmartre, La Défense, Stade de France) ; les autres sont des carrefours.
   Le décor hors du disque de 600 m est toujours dessiné, mais vide.
 - Un port en Rust (gdext) est possible plus tard : la simulation est isolée de l'affichage, ce qui le facilite.
+- **Lieux stratégiques (lot 9) : un seul secteur en a.** Seuls l'Hôtel-Dieu et la Préfecture de Police (Quartier latin) sont inscrits ; aucun hôpital, commissariat ni mairie n'a pu être situé
+  avec certitude dans le disque de 600 m des quatre autres secteurs, et la base de lieux (OpenStreetMap) n'était pas joignable. Le foyer d'infection y est un immeuble de repli, sans nom.
+  Les deux positions ont été recalées à la main sur l'emprise de l'immeuble. Une mairie du Quartier latin (celle du 5e, près du Panthéon) n'a pas pu être distinguée du monument voisin :
+  elle manque. Voir `tools/city/sensitive.py --osm` pour compléter.
+- **Le foyer d'infection n'a jamais été joué, et le lot 9 n'a jamais été exécuté** (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
+  niveaux ; sa date, sa solidité, sa cadence et sa prime sont des valeurs de départ. Les répliques radio du foyer n'ont pas de voix enregistrée (texte seulement).

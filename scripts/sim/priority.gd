@@ -3,6 +3,7 @@ extends RefCounted
 ## viseur assisté de la Recrue (scripts/core/assist.gd) et par les essais. Rien ici ne tire ni ne déplace quoi que ce soit.
 ##
 ## Ordre des urgences (niveau, du plus haut au plus bas) :
+##   6  "boss"      le foyer d'infection de la mission (Director.boss_state == "active") : le raser au 105 mm, avant tout le reste
 ##   5  "raze"      immeuble perdu (BuildingSystem.advice == "raze") avec des habitants : le raser au 105 mm
 ##   4  "street"    un infecté à moins de 9 m de civils en fuite : l'abattre avant qu'il les rattrape
 ##   3  "door"      porte attaquée à 55 % ou plus, ou déjà forcée : abattre les infectés devant la porte
@@ -94,6 +95,15 @@ func candidates() -> Array:
 	var out: Array = []
 	var bs = ctx.buildings
 	var city = ctx.city
+	if ctx.director.boss_active() and bs.boss_standing():
+		var bb: int = bs.boss_b
+		var nm: String = ctx.director.boss_name
+		var inside: int = bs.zin[bb]
+		var head := (nm.to_upper() + " · ") if nm != "" else ""
+		var pct := int(round(100.0 * bs.boss_hp_frac()))
+		out.append(_mk("boss", "boss:%d" % bb, 6, Vector2(city.b_cx[bb], city.b_cz[bb]), bb, city.b_h[bb] * 0.85,
+				clampf(0.35 * maxf(city.b_w[bb], city.b_d[bb]), 14.0, 40.0), 2, 1.0,
+				"RASEZ LE FOYER", "%s%d %% DE SOLIDITÉ · %d INFECTÉ%s DEDANS" % [head, pct, inside, "S" if inside > 1 else ""]))
 	for b in bs.threatened_list():
 		var adv: String = bs.advice(b)
 		var occ: int = bs.occ[b]

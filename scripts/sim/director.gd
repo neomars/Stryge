@@ -57,6 +57,19 @@ var _last_loss_msg := -99.0
 var _adv_t := 0.0
 var _last_raze_msg := -99.0
 var _last_siege_msg := -99.0
+## Foyer d'infection (boss) : clé « boss » de la mission {t, zombies, hp_mult, burst_s, points, site}. À la date `t`, l'un des lieux stratégiques du
+## secteur (à défaut l'immeuble de « site ») devient le foyer : ses habitants sont déjà perdus, `zombies` infectés en sortent par la porte (un
+## toutes les `burst_s` secondes), il est `hp_mult` fois plus solide, et le secteur ne peut être tenu que s'il est rasé avant l'aube.
+## Seules les vraies cartes de secteur en ont un (meta.sector), jamais la Nuit blanche.
+## boss_state : none (pas de foyer) | pending (pas encore éclos) | active (il tient) | destroyed (rasé).
+var boss: Dictionary = {}
+var boss_state := "none"
+var boss_b := -1
+var boss_name := ""
+var boss_total := 0
+var boss_t0 := 0.0
+var boss_points := 0
+var _boss_warn := 0
 
 
 ## La chose à faire maintenant (dictionnaire de Priority.cand : kind, level, pos, b, weapon, title, hint…) ; kind « none » si rien d'urgent.
@@ -83,6 +96,19 @@ func setup(p_ctx) -> void:
 		_next_wave_t = float(_ecfg.get("first_wave_s", 25.0))
 		_base_hp = ctx.rule("zombie_hp", 40.0)
 		_base_runners = ctx.rule("runner_ratio", 0.2)
+	boss = {}
+	boss_state = "none"
+	boss_b = -1
+	boss_name = ""
+	boss_total = 0
+	boss_t0 = 0.0
+	boss_points = 0
+	_boss_warn = 0
+	var bj = m.get("boss", {})
+	if typeof(bj) == TYPE_DICTIONARY and not (bj as Dictionary).is_empty() and not endless and ctx.city != null \
+			and str(ctx.city.meta.get("sector", "")) != "":
+		boss = bj
+		boss_state = "pending"
 
 
 func start() -> void:
@@ -113,15 +139,22 @@ func step(dt: float) -> void:
 		_wi += 1
 	if endless and t >= _next_wave_t:
 		_endless_wave()
+	if boss_state == "pending" and t >= float(boss.get("t", 240.0)):
+		_start_boss()
+	elif boss_state == "active":
+		_update_boss()
 	if ctx.objectives != null:
 		ctx.objectives.step(dt)
 	_advise(dt)
 	if lost > max_lost:
 		_end("lost", "Trop de civils perdus : le secteur est tombé.", "end_lost")
 	elif t >= duration:
-		_end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
-	elif not endless and _wi >= waves.size() and t > 30.0 and ctx.crowd.n_zombies == 0 and ctx.crowd.n_eaten == 0 \
-			and ctx.buildings.zombies_inside() == 0:
+		if boss_state == "active":
+			_end("lost", "Le foyer d'infection n'a pas été rasé : l'aube se lève sur un secteur contaminé.", "end_boss")
+		else:
+			_end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+	elif not endless and _wi >= waves.size() and t > 30.0 and boss_state != "pending" and boss_state != "active" \
+			and ctx.crowd.n_zombies == 0 and ctx.crowd.n_eaten == 0 and ctx.buildings.zombies_inside() == 0:
 		_end("won", "Secteur sécurisé : plus aucun infecté détecté.", "end_clear")
 
 
@@ -385,7 +418,9 @@ func _due(sched: Dictionary) -> bool:
 ## Un civil (ou plusieurs) est perdu. cause : "inside" (dévoré dans un immeuble), "street" (dévoré dans la rue),
 ## "shot" (touché par nos tirs) ; « eaten » (dévoré, ancien nom : la rue) et « collateral » (nos tirs) sont acceptés. Les civils ensevelis
 ## sous un immeuble rasé passent par on_building_destroyed. `at` : lieu de la perte (mètres), pour le repère affiché à l'écran.
-func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO) -> void:
+## `b` : immeuble où les civils sont dévorés (« inside »), -1 pour le retrouver par `at`. Dans un lieu stratégique, chaque civil perdu compte
+## double (BuildingSystem.weight) : dans le seuil de pertes (`lost`, `lost_by`) et dans le score ; `eaten` et `dead_by` gardent le nombre réel.
+func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO, b: int = -1) -> void:
 	if cause == "eaten":
 		cause = "street"
 	elif cause == "collateral":
@@ -398,26 +433,33 @@ func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO) -> void:
 			_last_col_msg = t
 			ctx.say("collateral", {}, "Base : civils touchés par vos tirs ! Identifiez vos cibles.", "alert")
 	else:
+		var w := 1
+		if cause == "inside" and ctx.buildings != null:
+			var bi: int = b
+			if bi < 0 and at != Vector2.ZERO:
+				bi = ctx.buildings.building_at(at.x, at.y)
+			w = ctx.buildings.weight(bi)
 		if ctx.score != null:
-			ctx.score.on_eaten(n)
+			ctx.score.on_eaten(n, w)
 		eaten += n
-		lost += n
-		lost_by[cause] += n
+		lost += n * w
+		lost_by[cause] += n * w
 		dead_by[cause] += n
-		_note_loss(n, cause, at)
+		_note_loss(n, cause, at, false, w)
 		_say_loss(cause, at)
 	_check_thresholds()
 
 
 ## Civils tués par nos tirs (dans la rue ou sous un immeuble rasé) : nombre réel pour le score, part pondérée pour le seuil de pertes.
-func _add_collateral(n: int, cause: String, at: Vector2, justified: bool = false) -> void:
+## `w` : poids du lieu (2 sous un lieu stratégique rasé) ; il double la part comptée dans le seuil, pas le nombre réel de morts.
+func _add_collateral(n: int, cause: String, at: Vector2, justified: bool = false, w: int = 1) -> void:
 	if justified:
 		contained += n
 	else:
 		collateral += n
 	dead_by[cause] += n
-	_count_collateral(n, cause)
-	_note_loss(n, cause, at, justified)
+	_count_collateral(n * w, cause)
+	_note_loss(n, cause, at, justified, w)
 
 
 ## Ajoute des civils tués par nos tirs au compte des pertes, pondérés par la difficulté (fractions cumulées).
@@ -432,16 +474,17 @@ func _count_collateral(n: int, cause: String = "shot") -> void:
 
 
 ## Mémorise la perte pour l'écran ; les pertes de même cause, proches dans le temps et l'espace, ne font qu'un seul événement.
-func _note_loss(n: int, cause: String, at: Vector2, ok: bool = false) -> void:
+func _note_loss(n: int, cause: String, at: Vector2, ok: bool = false, w: int = 1) -> void:
 	var now: float = ctx.time
 	if not loss_events.is_empty():
 		var last: Dictionary = loss_events[loss_events.size() - 1]
-		if last["cause"] == cause and bool(last["ok"]) == ok and now - float(last["t"]) < 2.5 and (last["pos"] as Vector2).distance_to(at) < 150.0:
+		if last["cause"] == cause and bool(last["ok"]) == ok and int(last.get("w", 1)) == w and now - float(last["t"]) < 2.5 \
+				and (last["pos"] as Vector2).distance_to(at) < 150.0:
 			last["n"] = int(last["n"]) + n
 			last["t"] = now
 			last["pos"] = at
 			return
-	loss_events.append({"t": now, "n": n, "cause": cause, "pos": at, "ok": ok})
+	loss_events.append({"t": now, "n": n, "cause": cause, "pos": at, "ok": ok, "w": w})
 	if loss_events.size() > 8:
 		loss_events.pop_front()
 
@@ -511,22 +554,25 @@ func on_building_destroyed(b: int, occ_alive: int, zombies: int, was_lost: bool 
 	if ctx.score != null:
 		for i in zombies:
 			ctx.score.on_zombie_killed(false, true)
+	var w: int = ctx.buildings.weight(b) if ctx.buildings != null else 1       # sous un lieu stratégique, les civils ensevelis comptent double
 	if occ_alive > 0:
 		var at := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
 		if was_lost:
 			# immeuble déjà perdu (le conseil disait OUI) : ce n'est pas une bavure, les civils étaient condamnés
 			if ctx.score != null:
-				ctx.score.on_contained(occ_alive)
-			_add_collateral(occ_alive, "razed", at, true)
+				ctx.score.on_contained(occ_alive, w)
+			_add_collateral(occ_alive, "razed", at, true, w)
 			ctx.say("building_contained", {}, "Nocturne 2-1 : immeuble perdu rasé, contagion arrêtée.", "info")
 		else:
 			if ctx.score != null:
-				ctx.score.on_collateral(occ_alive)
-			_add_collateral(occ_alive, "razed", at)
+				ctx.score.on_collateral(occ_alive, w)
+			_add_collateral(occ_alive, "razed", at, false, w)
 			ctx.say("building_lost", {"civ": occ_alive}, "Nocturne 2-1 : immeuble détruit, %d civils sous les décombres." % occ_alive, "alert")
 	else:
 		ctx.say("building_clear", {}, "Nocturne 2-1 : immeuble détruit, %d infectés neutralisés." % zombies, "info")
 	_check_thresholds()
+	if boss_state == "active" and b == boss_b:
+		_boss_down(zombies)
 
 
 func on_breach(b: int) -> void:
@@ -543,6 +589,82 @@ func _check_thresholds() -> void:
 	if not _warn80 and lost * 5 >= max_lost * 4:
 		_warn80 = true
 		ctx.say("warn_critical", {}, "Base : seuil critique, %d civils perdus. Une de plus et le secteur tombe." % lost, "alert")
+
+
+# ---------------------------------------------------------------- foyer d'infection (boss)
+
+func boss_active() -> bool:
+	return boss_state == "active"
+
+
+## Bilan du foyer pour le débriefing : {on (la mission en avait un), state, name, points (prime gagnée), total (infectés envoyés)}.
+func boss_summary() -> Dictionary:
+	return {"on": boss_state != "none", "state": boss_state, "name": boss_name,
+			"points": boss_points if boss_state == "destroyed" else 0, "total": boss_total}
+
+
+## Éclosion du foyer : choisit l'immeuble, le vide de ses habitants et y lâche les infectés. Sans immeuble possible, la mission n'a pas de foyer.
+func _start_boss() -> void:
+	var b := _pick_boss_building()
+	if b < 0:
+		boss_state = "none"
+		return
+	var bs = ctx.buildings
+	var zn := maxi(int(boss.get("zombies", 50)), 1)
+	bs.start_boss(b, zn, float(boss.get("hp_mult", 4.0)), float(boss.get("burst_s", 0.5)))
+	boss_b = b
+	boss_state = "active"
+	boss_total = zn
+	boss_t0 = t
+	boss_points = int(boss.get("points", 1200))
+	var site: Dictionary = bs.site(b)
+	boss_name = str(site.get("name", ""))
+	var p := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
+	var what := "un immeuble"
+	if boss_name != "":
+		what = "%s (%s)" % [boss_name, str(site.get("label", "")).to_lower()]
+	ctx.say("boss_start", _where(p, {"n": zn}),
+			"Base : foyer d'infection ! %s est tombé, %d infectés en sortent, %s. Rasez-le au 105 mm : sans cela, le secteur est perdu." % [what, zn, where_fr(p)], "alert")
+
+
+## Immeuble du foyer : un lieu stratégique du secteur encore debout et dans la zone de jeu, tiré avec le générateur du scénario (le défi du jour
+## garde donc le même foyer pour tous) ; à défaut, l'immeuble de la clé « site » de la mission. -1 s'il n'y en a pas.
+func _pick_boss_building() -> int:
+	var bs = ctx.buildings
+	var cands: Array = []
+	for s in bs.sites:
+		var b: int = s["b"]
+		if bs.status[b] == bs.ST_OK and ctx.in_zone(Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b]), -30.0):
+			cands.append(b)
+	if not cands.is_empty():
+		return cands[ctx.wave_rng.randi_range(0, cands.size() - 1)]
+	var st = boss.get("site", {})
+	if typeof(st) == TYPE_DICTIONARY and not (st as Dictionary).is_empty():
+		var b2: int = bs.building_at(float(st["x"]), float(st["z"]))
+		if b2 >= 0 and bs.status[b2] == bs.ST_OK:
+			return b2
+	return -1
+
+
+## Rappels à la radio tant que le foyer tient. Sa destruction passe par on_building_destroyed.
+func _update_boss() -> void:
+	var left := time_left()
+	if left <= 90.0 and (_boss_warn & 1) == 0:
+		_boss_warn |= 1
+		ctx.say("boss_90", {}, "Base : une minute et demie pour raser le foyer d'infection, sinon le secteur est perdu.", "alert")
+	elif left <= 30.0 and (_boss_warn & 2) == 0:
+		_boss_warn |= 2
+		ctx.say("boss_30", {}, "Base : trente secondes ! Le foyer d'infection tient encore.", "alert")
+
+
+func _boss_down(inside: int) -> void:
+	boss_state = "destroyed"
+	if ctx.score != null:
+		ctx.score.on_boss(boss_points)
+	var msg := "Base : foyer d'infection rasé ! Prime : %d points." % boss_points
+	if inside > 0:
+		msg += " %d infectés sont morts sous les décombres." % inside
+	ctx.say("boss_down", {}, msg, "good")
 
 
 # ---------------------------------------------------------------- aides de langage

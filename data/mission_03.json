@@ -233,8 +233,9 @@
  ],
  "primary": {
   "title": "Reprendre les Halles avant l'aube",
-  "text": "Moins de 55 civils perdus avant le lever du jour."
+  "text": "Moins de 55 civils perdus avant le lever du jour, et le foyer d'infection rasé."
  },
+ "boss": {"t": 240, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1200, "site": {"x": 159.7, "z": -34.7}},
  "max_active_objectives": 2,
  "objectives": [
   {
