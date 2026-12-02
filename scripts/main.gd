@@ -184,6 +184,7 @@ func _ready() -> void:
 	ctx.fx = fx
 	bs.setup(ctx, city)
 	bs.view = cr
+	bs.mark_sites()                    # lieux stratégiques : leur effectif a été relevé après la construction du rendu
 	crowd.setup(ctx)
 	crowd.setup_view(self)
 	fx.setup(ctx)

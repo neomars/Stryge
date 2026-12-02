@@ -1,0 +1,77 @@
+{
+ "_commentaire": "Stations de métro (lignes 1 à 6 et 14) que rezone.py peut transformer en bouches de métro. Les positions sont celles de l'accès principal déjà retenu dans les cartes (le nœud de rue le plus proche de la station, à 90 m au plus) : elles sont donc approchées, mais suffisent à retrouver les mêmes accès. Source d'origine des positions : stations des lignes 1 à 6 et 14 du dépôt atom-84/fluctuat-nec-mergitur-d3 (données de 2016, sans licence indiquée : seules les positions, des faits géographiques, sont gardées). Pour ajouter une station, inscrire son nom, sa longitude, sa latitude et ses lignes.",
+ "format": "pnc-stations-1",
+ "stations": {
+  "Anvers": {
+   "lon": 2.343853,
+   "lat": 48.882961,
+   "lines": [
+    "2"
+   ]
+  },
+  "Bourse": {
+   "lon": 2.341334,
+   "lat": 48.868649,
+   "lines": [
+    "3"
+   ]
+  },
+  "Cité": {
+   "lon": 2.347047,
+   "lat": 48.85525,
+   "lines": [
+    "4"
+   ]
+  },
+  "Etienne Marcel": {
+   "lon": 2.34887,
+   "lat": 48.863316,
+   "lines": [
+    "4"
+   ]
+  },
+  "La Défense (Grande Arche)": {
+   "lon": 2.237844,
+   "lat": 48.892406,
+   "lines": [
+    "1"
+   ]
+  },
+  "Les Halles": {
+   "lon": 2.34547,
+   "lat": 48.86219,
+   "lines": [
+    "4"
+   ]
+  },
+  "Pigalle": {
+   "lon": 2.337837,
+   "lat": 48.882369,
+   "lines": [
+    "2"
+   ]
+  },
+  "Réaumur-Sébastopol": {
+   "lon": 2.352022,
+   "lat": 48.866329,
+   "lines": [
+    "3",
+    "4"
+   ]
+  },
+  "Saint-Michel": {
+   "lon": 2.343546,
+   "lat": 48.853375,
+   "lines": [
+    "4"
+   ]
+  },
+  "Sentier": {
+   "lon": 2.346599,
+   "lat": 48.867563,
+   "lines": [
+    "3"
+   ]
+  }
+ }
+}

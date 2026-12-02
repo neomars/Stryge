@@ -47,6 +47,8 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 | Pertes lisibles : bandeau « N civils perdus » avec la cause, la direction et la distance, compteur détaillé (immeubles, rue, tirs, rasés), conseil **RASER : OUI / NON** sous la visée et sur chaque immeuble menacé, explications à la radio, détail au bilan | fait |
 | Savoir quoi faire maintenant : bandeau **URGENT** (quoi, où, avec quelle arme), immeuble à raser **rouge** dans la scène, sur le cadre et sur la minicarte, viseur attiré vers la zone urgente **en Recrue seulement**, texte de l'écran de jeu agrandi (3 tailles, touche T) | fait ; **jamais joué par un humain** (voir « Limites connues ») |
 | Zone de jeu réduite de moitié (disque de 600 m de rayon) : vagues, objectifs, évacuations et bouches de métro ramenés dedans | fait ; c'est **ma lecture de « périmètre ÷ 2 »**, voir « Zone réduite… (lot 8) » |
+| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; **douze lieux réels, au moins un par secteur** (Quartier latin 4, Montmartre 2, Les Halles 3, La Défense 2, Stade de France 1), après déplacement du disque de jeu de Montmartre, de La Défense et du Stade ; **jamais joué, essais du lot 9 non exécutés** (voir « Lieux stratégiques… (lot 9) ») |
+| Recrue : deux fois moins d'infectés dans les vagues | fait (clé `zombies` de `data/difficulty.json`) |
 | Carré rouge sur les infectés cachés derrière un immeuble (Recrue et Vétéran), tir guidé jusqu'à la rue | fait ; **jamais joué par un humain** |
 | Rechargement propre à chaque arme : changer d'arme n'attend plus | fait |
 | Groupes d'infectés qui sortent du métro et errent dans les rues (cinq secteurs), moins d'infectés qui cherchent une porte | fait |
@@ -374,7 +376,8 @@ chaque point est détaillé ensuite, avec ce qui a été mesuré et ce qui ne l'
 #### 1. La zone de jeu : un disque de 600 m de rayon
 
 Avant, les 2 400 m × 2 400 m de la carte étaient jouables. Désormais la clé `zone` de chaque mission (`cx`, `cz`, `radius_m`) borne la partie à un
-**disque de 600 m de rayon** autour du centre du secteur (au Stade de France, décalé de 300 m vers le nord : le stade est entouré d'un grand vide).
+**disque de 600 m de rayon** autour d'un centre choisi par secteur (`ZONE_CENTER` de `tools/city/rezone.py`) : le centre de la carte au Quartier latin et aux Halles ; décalé de 130 à 205 m à Montmartre, à La Défense
+et au Stade de France, pour que le disque contienne des lieux stratégiques (voir « Lieux stratégiques… (lot 9) »).
 Ce qui en dépend :
 
 - **la visée** reste dans le disque (elle est retenue au bord) ; le décor autour est toujours dessiné, mais vide ;
@@ -435,7 +438,7 @@ d'une des 8 bouches de métro de la zone, choisie entre `r_min` et `r_max` du ce
 (« un groupe d'infectés remonte du métro »), une fumée marque la bouche, et la bouche est repérée par un cercle bleu « MÉTRO » sur la vue et sur la carte
 tactique. Le groupe **erre ensemble** : tous ses membres partagent le même but pendant 40 s, puis un autre ; ils **n'attaquent pas les portes** mais
 poursuivent les civils qu'ils croisent (voir 6). Quels sont les bouches ? Aux Halles, les 8 sont de vraies stations (Sentier, Réaumur-Sébastopol, Étienne
-Marcel, Bourse, Les Halles) ; au Quartier latin et à Montmartre, 4 sur 8 (Saint-Michel et Cité ; Anvers et Pigalle) ; à La Défense, 2 sur 8 (la Grande Arche) ;
+Marcel, Bourse, Les Halles) ; au Quartier latin, 4 sur 8 (Saint-Michel et Cité) ; à Montmartre, 2 sur 8 (Anvers) ; à La Défense, 2 sur 8 (la Grande Arche) ;
 au Stade de France aucune (la station est sur le RER B, que les données utilisées ne couvrent pas). Les autres sont de simples carrefours, que le jeu traite
 de la même façon : **ce sont des repères de jeu, pas un plan du métro**.
 
@@ -488,6 +491,76 @@ et file vers la sortie qui l'éloigne le plus de lui ; s'il est acculé, il fuit
   groupes du métro, la part de 30 % de chercheurs de porte. L'aspect sur d'autres secteurs et difficultés que ceux des captures. Le robot d'essai ne se sert
   ni des carrés ni des obus guidés (il vise lui-même ce qu'il voit) : les chiffres d'équilibrage mesurent l'effet de l'ensemble « zone, chercheurs de porte,
   métro, civils des rues », sans séparer la part de chacun, et **pas l'aide du carré rouge**.
+
+### Lieux stratégiques, foyer d'infection (boss) et Recrue à moitié moins d'infectés (lot 9)
+
+Trois demandes, traitées ensemble : situer sur les cartes des lieux sensibles (hôpitaux, commissariats, mairies) qui comptent double parce qu'ils sont
+stratégiques ; en Recrue, multiplier le nombre d'infectés par 0,5 ; faire du « boss » de la nuit l'un de ces lieux, infecté, d'où sortent 50 infectés
+et qu'il faut détruire. Les trois choix d'interprétation sont donnés plus bas : ce sont les miens, à confirmer.
+
+**Lieux stratégiques** (`data/sensitive.json`, fabriqué par `tools/city/sensitive.py`, lu par `scripts/sim/sensitive.gd` et `BuildingSystem`).
+- Par secteur, une liste de lieux `{id, kind (hospital, police, townhall), name, x, z}` : `x` et `z` sont le **centre de l'immeuble** de la carte (les champs `w`, `d`,
+  `h`, `occ` ne servent qu'au contrôle). `kinds` donne le libellé et l'effectif minimal des habitants (hôpital 36, commissariat 24, mairie 20 : un hôpital vide ne
+  serait pas stratégique) ; `weight` vaut 2. Le fichier n'est lu que sur une **vraie carte de secteur** (`meta.sector` du fichier de ville) : une ville générée
+  (`--style`, `--size`) n'a pas de lieu stratégique.
+- **Compte double.** Un civil **dévoré** dans un lieu stratégique compte pour 2 dans le seuil de pertes et vaut 2 fois le prix d'un civil dévoré dans le score ;
+  les civils **ensevelis** sous un lieu rasé comptent aussi double (seuil et score) ; un civil **sorti** d'un lieu stratégique qui atteint l'évacuation compte pour 2
+  sauvés. Les décomptes de morts (`Director.eaten`, `dead_by`) gardent le vrai nombre de civils. À l'écran : « −2 » et « LIEU STRATÉGIQUE ×2 » sur l'événement de perte.
+- **À l'écran.** Le nom du lieu est un repère (nom affiché sous la visée, avec son genre et son poids : « HÔTEL-DIEU · HÔPITAL ×2 »), un **anneau doré** le marque sur la
+  minicarte (terne une fois le lieu détruit), le briefing les liste.
+- **Où sont-ils.** `tools/city/sensitive.py` relie une position (longitude, latitude) à l'immeuble de la carte et ne garde que les lieux **dans le disque de jeu de 600 m** (hors du disque,
+  ni infectés ni civils n'apparaissent et la visée n'y accède pas : un lieu hors zone ne servirait à rien). Les lieux ont été cherchés sur le web, puis confirmés par OpenStreetMap (extrait Overpass,
+  `tools/city/sites_osm.json`) et par le géocodeur national (Base Adresse Nationale), et recalés sur l'emprise de l'immeuble de la carte.
+  **Douze lieux, au moins un par secteur** (entre parenthèses : distance au centre de la zone ; le foyer se tire parmi ceux qui sont à 570 m au plus) :
+  *Quartier latin* : Hôtel-Dieu (hôpital, 426 m), Préfecture de Police (386 m), commissariat des 5e et 6e (178 m), mairie du 5e (598 m : au bord du disque, elle compte double mais ne peut pas être tirée au
+  sort comme foyer). *Montmartre* : commissariat du 18e (453 m), mairie du 18e (495 m). *Les Halles* : Sûreté territoriale (351 m, dans un très grand immeuble de 124 × 76 m, sans doute celui de la Poste du Louvre), ex-mairie du 2e (470 m : ce n'est
+  plus une mairie depuis le regroupement en Paris Centre, OpenStreetMap la tient encore pour telle ; le nom du jeu le dit), clinique des Champs-Élysées (435 m). *La Défense* : commissariat de La Défense
+  (426 m), mairie de quartier de l'Arche (504 m). *Stade de France* : clinique du Grand Stade (529 m).
+- **Disques déplacés.** Dans leur disque d'origine, Montmartre, La Défense (sauf le commissariat) et le Stade n'avaient aucun de ces lieux : leurs plus proches étaient à 600 – 760 m. `ZONE_CENTER`
+  (`tools/city/rezone.py`) et la clé `zone` de chaque mission ont donc changé : **Montmartre de 204 m vers le nord** (centre (40, −200) ; le Sacré-Cœur, la place du Tertre et les Abbesses restent dans
+  le disque, Pigalle en sort), **La Défense de 170 m vers le nord** (0, −170), **le Stade de France de 130 m** (120, 250 au lieu de 0, 300 : trois des quatre tribunes restent à moins de 350 m du centre, le rayon
+  des assauts et des objectifs « tenir » de la mission 5, comme avant). Les Halles et le Quartier latin gardent leur disque. Ce que le déplacement change, mesuré sur les cartes : habitants du disque
+  99 % (Montmartre), 100 % (La Défense) et 83 % (Stade) de l'ancien total ; candidats aux assauts « 20 habitants » de La Défense 24 au lieu de 35 (rayon 400 m) ; à Montmartre, 264 immeubles de 5 habitants
+  ou plus à moins de 350 m (231 avant). Les points d'évacuation et les bouches de métro ont été recalculés (`rezone.py`) : Montmartre garde 2 bouches de vraies stations (Anvers) au lieu de 4 (Pigalle sort du disque).
+  Les orbites, les vagues et les objectifs des missions ne changent pas (ils se mesurent à partir du centre de la zone).
+- **Compléter.** `python3 tools/city/sensitive.py --fetch` (réseau : Overpass) rafraîchit `tools/city/sites_osm.json` (hôpitaux, cliniques, commissariats et mairies d'OpenStreetMap autour des zones),
+  que le script lit ensuite tout seul ; `--osm export.json` en lit un autre. Les lieux écrits à la main (`SITES`) passent d'abord ; `EXCLUDE` écarte avec sa raison un objet d'OpenStreetMap qui n'en est pas un
+  (un cabinet médical étiqueté hôpital, des brigades). Le rapport signale les lieux **hors zone**, les **doublons** et ceux dont la position est loin de l'immeuble retenu (« À VÉRIFIER ») : à relire avant de
+  garder une ligne (un point d'OpenStreetMap tombe parfois sur le monument voisin). Changer un centre de zone : `ZONE_CENTER`, puis `python3 tools/city/rezone.py <secteur>`, puis la clé `zone` de la mission, puis `sensitive.py`.
+
+**Foyer d'infection (boss).** Clé `boss` de chaque mission (`{t, zombies, hp_mult, burst_s, points, site}`) ; `Director` (éclosion, victoire), `BuildingSystem` (sortie des infectés,
+solidité), `Priority` (bandeau URGENT).
+- À la date `t` (4:00 aux secteurs 1 à 3, 4:20 à La Défense, 4:40 au Stade de France), **un lieu stratégique du secteur** (tiré avec le générateur du scénario : le défi du jour a donc le
+  même foyer pour tous) devient le foyer ; **à défaut, l'immeuble `site` de la mission** (le plus grand immeuble habité de taille raisonnable — 8 à 40 habitants, forme compacte — à moins de 420 m du centre de la zone, hors monuments, gares et stade, relevé une fois
+  pour toutes sur la carte : aucun nom n'est inventé, le bandeau dit seulement « FOYER »). Ses habitants sont déjà perdus (ils ne comptent ni en pertes ni en bavure), **50 infectés** sont dedans et sortent par la porte, un toutes les 0,5 s, et le
+  bâtiment est **4 fois plus solide** qu'un immeuble de sa hauteur (au moins quatre obus de 105 mm). Le 50 ne suit **pas** le multiplicateur de la Recrue.
+- Rouge dans la scène, sur son cadre et sur la minicarte ; bandeau **URGENT de niveau 6** (« RASEZ LE FOYER », solidité restante, infectés encore dedans), au-dessus de toute autre urgence ;
+  le viseur assisté de la Recrue s'y porte. La radio l'annonce et rappelle à 90 s et 30 s de l'aube, **en texte seulement** : les voix de la radio sont des enregistrements, et aucune
+  réplique n'a été enregistrée pour cet événement.
+- **La nuit ne se gagne que si le foyer est rasé** : à l'aube, un foyer debout fait perdre le secteur (« Le foyer d'infection n'a pas été rasé »). Le raser tue les infectés restés dedans,
+  rapporte la prime `points` (1 200 ; 1 500 aux secteurs 4 et 5), ajoutée au bilan (« Foyer d'infection rasé ») ; le débriefing indique « rasé » ou « debout ».
+- Pas de foyer en Nuit blanche, sur une ville générée, ni si aucun immeuble n'est possible. Le robot d'essai le rase au 105 mm dès qu'il a éclos.
+
+**Recrue.** Nouvelle clé `zombies` dans `data/difficulty.json` (0,5 en Recrue, 1 ailleurs), appliquée **en plus** de `waves` et `start` (0,7 × 0,5 = 0,35 : deux fois moins d'infectés
+qu'avant). Les planchers d'un groupe (3 infectés) et d'un assaut (2) baissent dans la même proportion (2 et 1), sans quoi les petits groupes n'auraient pas été allégés ; ceux des objectifs de
+chasse (10 infectés) et d'interception (8) ne bougent pas, la radio ne sait pas en dire moins. Mesure sur les cinq missions (infectés de départ, vagues, assauts, brèches : `_zombie_load`) :
+**0,49 à 0,59 de l'ancien total de la Recrue** (le reste vient des vagues spéciales, que la Recrue n'a pas toutes, et des brèches, qui gardent un plancher de 1). Vétéran et Cauchemar sont
+inchangés. Avec le foyer, la nuit entière a **plus** d'infectés qu'avant au secteur 1 en Recrue (34 + 50 contre 69).
+
+**Interprétations à confirmer.** (1) « Compter double » : j'ai retenu les civils perdus **et** sauvés, dans le seuil de pertes et dans le score, pas les récompenses d'objectifs. (2) Le foyer
+est « du niveau » : il existe aux trois difficultés et il est **obligatoire** pour gagner ; le désactiver en Vétéran ou en Cauchemar demanderait une clé `boss` par niveau dans
+`data/difficulty.json` (pas faite). (3) « Multiplie par 0,5 » : appliqué à l'effectif **actuel** de la Recrue, pas remplacé par 0,5 (qui aurait donné 0,5 au lieu de 0,35).
+Réglages : `t`, `hp_mult`, `burst_s`, `points`, `site` dans les missions ; `occ_min` et `weight` dans `data/sensitive.json`.
+
+#### Ce qui est vérifié, et ce qui ne l'est pas (lot 9)
+
+- **Vérifié** : la syntaxe des 42 scripts (analyseur `gdparse` de gdtoolkit 4.5.0 : syntaxe seulement, pas les types) ; les données (JSON valides, `tools/city/sensitive.py`
+  reproduit `data/sensitive.json`, les douze lieux retrouvent leur immeuble par le même test de point que le jeu, dans la zone ; réseau connexe, 9 évacuations joignables, 8 bouches de métro dans le disque et immeuble de repli valide dans les cinq secteurs, mesurés en Python sur les fichiers) ; l'effectif de la Recrue (calcul Python qui reprend `apply_difficulty` sur les cinq missions).
+- **Non vérifié : aucune exécution du jeu.** Le moteur n'a pas pu être lancé dans l'environnement où ce lot a été écrit (le lancement du binaire a été refusé). Les essais du lot 9
+  (`tests/sim_test.gd`, `_test_lot9`), la suite complète, les parties du robot avec un foyer et les captures **n'ont pas été exécutés**. À lancer avant de s'y fier :
+  `godot --headless --path . -s tests/sim_test.gd -- --lot9`, puis la suite complète et `-- --botsonly --bots=16` (secteur et difficulté au choix) pour juger l'équilibrage du foyer.
+- **Jamais joué par un humain** : solidité (×4), cadence (une sortie par 0,5 s), date (4:00), prime et obligation de raser le foyer sont des valeurs de départ. En Recrue, le foyer est le
+  seul moment où le joueur doit passer au 105 mm sous pression : à surveiller.
 
 ## Score, séries, étoiles et notes
 
@@ -685,6 +758,7 @@ Les nombres que la radio doit prononcer (infectés à neutraliser, taille des gr
 |---|---|---|---|
 | Effectif des vagues, des assauts, des renforts et des objectifs de chasse | ×0,7 | ×0,8 | ×1 |
 | Infectés présents au départ | ×0,7 | ×0,8 | ×1 |
+| Second multiplicateur d'effectif (`zombies`), appliqué aux deux lignes précédentes ; les planchers d'un groupe (3) et d'un assaut (2) baissent dans la même proportion, ceux des objectifs de chasse ne bougent pas (voir « Lieux stratégiques… (lot 9) ») | **×0,5** | ×1 | ×1 |
 | Seuil de civils perdus | ×1,6 | ×1,35 | ×1 |
 | Points de vie des infectés | ×0,8 | ×0,9 | ×1 |
 | Part de coureurs | ×0,3 | ×0,6 | ×1 (plafonnée à 70 %) |
@@ -1099,10 +1173,12 @@ scenes/main.tscn         scène unique, tout est construit par le code
 data/cities/             les cinq cartes réelles (format pnc-city-2)
 data/                    armes, radio, score, progression, atelier, médailles, cosmétiques, campagne (campaign.json), difficultés
                          (difficulty.json), infectés spéciaux (zombies.json), appuis (supports.json), mutateurs (mutators.json),
-                         défi du jour et Nuit blanche (modes.json) et une mission par secteur (mission_01.json à mission_05.json)
+                         défi du jour et Nuit blanche (modes.json), lieux stratégiques (sensitive.json) et une mission par secteur
+                         (mission_01.json à mission_05.json, avec leur foyer d'infection : clé boss)
 audio/                   sons d'armes (sfx/) et banque de voix radio (radio/), produits par tools/audio/
 docs/                    captures d'écran illustrant ce fichier (produites par le pilote automatique et le banc d'essai)
-tools/city/              convertisseur des cartes réelles : make_city.py, landmarks.py, rezone.py (points d'évacuation et bouches de métro dans la zone de jeu), README.md
+tools/city/              convertisseur des cartes réelles : make_city.py, landmarks.py, rezone.py (points d'évacuation et bouches de métro dans la zone de jeu),
+                         sensitive.py (lieux stratégiques : fabrique data/sensitive.json), README.md
                          (outils de développement, pas lus par le jeu)
 tools/audio/             générateurs : make_sfx.py, make_voices.py, dsp.py (outils de développement, pas lus par le jeu)
 shaders/                 rendu thermique : sol, immeubles, personnages, particules d'explosion (éclats, étincelles,
@@ -1113,7 +1189,8 @@ scripts/world/           ville : données (formats pnc-city-1 et 2), générateu
                          graphe routier, rendu,
                          maillage de personnage (human_mesh.gd : 13 os, accessoires)
 scripts/sim/             simulation : immeubles, foule (dont les infectés spéciaux et le leurre sonore), réalisateur (vagues, règles,
-                         calendrier de la Nuit blanche), priorité du moment (priority.gd : ce qu'il faut faire maintenant)
+                         calendrier de la Nuit blanche, foyer d'infection), priorité du moment (priority.gd : ce qu'il faut faire maintenant),
+                         sensitive.gd (lecture des lieux stratégiques)
 scripts/meta/            score.gd (points, séries, étoiles, notes), objectives.gd (objectifs), defs.gd (chargement et validation des
                          données de progression et de campagne), profile.gd (profil : XP, grades, crédits, atelier, médailles,
                          cosmétiques, records par secteur, sauvegarde), upgrades.gd (effets des améliorations : armes modifiées et
@@ -1222,7 +1299,7 @@ Le nom du lieu visé s'affiche sous la visée et sur la minicarte (scénario `pl
   de jeu. Les tribunes du Stade de France ont 100, 100, 70 et 70 habitants (réglage de jeu, pas la capacité réelle).
 - Les noms de lieux (`tools/city/landmarks.py`) sont écrits à la main ; un nom n'est gardé que si une donnée réelle existe à cet endroit.
 - Les 9 points d'évacuation et les 8 bouches de métro de chaque secteur sont placés par `tools/city/rezone.py` dans la zone de jeu (disque de 600 m). Les bouches sont
-  de vraies stations des lignes 1 à 6 et 14 quand la zone en contient (Les Halles : les 8 ; Quartier latin : 4 ; Montmartre : 4 ; La Défense : 2 ; Stade de France : aucune),
+  de vraies stations des lignes 1 à 6 et 14 quand la zone en contient (Les Halles : les 8 ; Quartier latin : 4 ; Montmartre : 2 ; La Défense : 2 ; Stade de France : aucune),
   complétées par de simples carrefours : ce sont des repères de jeu, pas un plan du métro. Les points d'évacuation sont une grille de jeu, pas de vrais lieux d'évacuation.
 - Le relief n'est pas modélisé : le sol est plat (Montmartre compris).
 - Les voies ferrées et la végétation ne sont pas représentées (seuls les parcs et l'eau le sont).
@@ -1247,7 +1324,8 @@ godot --headless --path . -s tests/sim_test.gd -- --bots=8
 #             pertes lisibles et du conseil « raser »), --lot7 (ne lance que les tests de la priorité urgente, de l'immeuble rouge,
 #             du viseur assisté de la Recrue et de la taille du texte), --lot8 (ne lance que les tests de la zone réduite, du rechargement par arme,
 #             des groupes du métro, des civils des rues et des carrés rouges), --probe8 (mesure sans verdict : la foule du secteur --sector pendant
-#             --secs secondes, avec un décompte toutes les 10 s)
+#             --secs secondes, avec un décompte toutes les 10 s), --lot9 (ne lance que les tests des lieux stratégiques, du foyer d'infection et de la
+#             Recrue à moitié moins d'infectés)
 #   mesures, sans tests : --vis (part des rues et des portes visibles depuis l'orbite, par secteur) et --idle (temps que
 #             met un secteur à tomber si le joueur ne fait rien, sur six graines)
 # exemple : équilibrage de La Défense en Cauchemar
@@ -1395,6 +1473,13 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
   et il rend moins utile de regarder derrière les immeubles (la rue masquée reste atteignable). Mettre `lock` à 0 dans `data/difficulty.json` le supprime, avec les carrés.
 - Les civils des rues ne comptent jamais comme sauvés mais comptent comme perdus s'ils sont dévorés ou touchés : ils ne peuvent que coûter des points. `amb_target` à 0
   dans les missions les supprime ; une valeur plus haute remplit davantage les rues (la foule est limitée à 1 024 personnages, dont 420 infectés au plus).
-- Les bouches de métro sont de vraies stations pour 8 / 4 / 4 / 2 / 0 d'entre elles (Halles, Quartier latin, Montmartre, La Défense, Stade de France) ; les autres sont des carrefours.
+- Les bouches de métro sont de vraies stations pour 8 / 4 / 2 / 2 / 0 d'entre elles (Halles, Quartier latin, Montmartre, La Défense, Stade de France) ; les autres sont des carrefours.
   Le décor hors du disque de 600 m est toujours dessiné, mais vide.
 - Un port en Rust (gdext) est possible plus tard : la simulation est isolée de l'affichage, ce qui le facilite.
+- **Lieux stratégiques (lot 9).** Douze lieux dans les cinq secteurs (voir « Lieux stratégiques… (lot 9) »), dont trois qui ne sont pas des commissariats, hôpitaux ou mairies au sens strict : la Sûreté
+  territoriale (dans un très grand immeuble de 124 × 76 m, sans doute la Poste du Louvre : on ne sait pas quelle partie), l'ex-mairie du 2e et la clinique des Champs-Élysées (un petit établissement de
+  19 × 13 m, que le jeu traite comme une clinique parce qu'OpenStreetMap la nomme ainsi). La mairie du 5e est au bord du disque. Les positions viennent d'OpenStreetMap et du géocodeur national, recalées sur les immeubles de la carte (BD TOPO) :
+  un immeuble peut être une partie seulement du bâtiment réel. Le foyer de repli (`boss.site`) ne sert plus que si tous les lieux d'un secteur sont tombés.
+  `tools/city/stations.json` remplace le dépôt de stations de métro d'origine, dont l'accès a été refusé : ses positions sont celles des accès déjà placés, un peu approchées (voir `tools/city/README.md`).
+- **Le foyer d'infection n'a jamais été joué, et le lot 9 n'a jamais été exécuté** (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
+  niveaux ; sa date, sa solidité, sa cadence et sa prime sont des valeurs de départ. Les répliques radio du foyer n'ont pas de voix enregistrée (texte seulement).

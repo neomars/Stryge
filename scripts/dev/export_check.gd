@@ -14,7 +14,7 @@ const REQUIRED_JSON := [
 	"res://data/weapons.json", "res://data/scoring.json", "res://data/campaign.json", "res://data/difficulty.json",
 	"res://data/modes.json", "res://data/radio_script.json", "res://data/progression.json", "res://data/upgrades.json",
 	"res://data/medals.json", "res://data/cosmetics.json", "res://data/mutators.json", "res://data/zombies.json",
-	"res://data/supports.json",
+	"res://data/supports.json", "res://data/sensitive.json",
 	"res://data/mission_01.json", "res://data/mission_02.json", "res://data/mission_03.json",
 	"res://data/mission_04.json", "res://data/mission_05.json",
 	"res://data/cities/quartier_latin.json", "res://data/cities/montmartre.json", "res://data/cities/halles.json",

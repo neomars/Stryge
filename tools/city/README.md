@@ -40,7 +40,22 @@ La génération est déterministe (graines dans `CFG`) : mêmes sources, mêmes 
    l'équilibrage (La Défense est moins peuplée : 24 occupants au plus par tour). Ce sont des valeurs de **jeu**, pas des données de population.
 5. **Stade de France** : l'anneau est reconstitué en tribunes (4 bâtiments de 100, 100, 70 et 70 occupants, `STAND_OCC` ;
    les assauts du secteur 5 les visent grâce à `min_occ` 60 dans `data/mission_05.json`).
-6. **Points d'évacuation** (9 par secteur), **bouches de métro** (8 par secteur), **repères nommés**. Le jeu ne se joue que dans une **zone de 600 m de rayon** (clé `zone` des missions ; centre décalé de 300 m vers le nord pour le Stade de France, entouré d'un grand vide) : `rezone.py` place donc les points d'évacuation (grille 3 × 3 resserrée) et les bouches de métro dans cette zone. Les bouches sont les vraies stations des lignes 1 à 6 et 14 qui s'y trouvent (une ou deux bouches par station, avec leur nom), complétées par des carrefours sans nom : La Défense n'a qu'une station dans ces lignes, le Stade de France aucune (sa station est sur le RER B). `python3 rezone.py` corrige les cartes déjà converties sans refaire la conversion (déterministe, idempotent).
+6. **Points d'évacuation** (9 par secteur), **bouches de métro** (8 par secteur), **repères nommés**. Le jeu ne se joue que dans une **zone de 600 m de rayon** (clé `zone` des missions ; le centre de la carte, sauf à Montmartre, à La Défense et au Stade de France où `ZONE_CENTER` le décale de 130 à 205 m pour que le disque contienne des lieux stratégiques, voir plus bas) : `rezone.py` place donc les points d'évacuation (grille 3 × 3 resserrée) et les bouches de métro dans cette zone. Les bouches sont les vraies stations des lignes 1 à 6 et 14 qui s'y trouvent (une ou deux bouches par station, avec leur nom), complétées par des carrefours sans nom : La Défense n'a qu'une station dans ces lignes, Montmartre une (Anvers), le Stade de France aucune (sa station est sur le RER B). Les stations viennent de `tools/city/stations.json` (nom, longitude, latitude, lignes ; `--metro` accepte aussi un dossier de `line_*.json`). `python3 rezone.py <secteur>` corrige une carte déjà convertie sans refaire la conversion (déterministe : mêmes centres et mêmes stations, mêmes fichiers).
+
+## Lieux stratégiques (`sensitive.py`)
+
+`python3 tools/city/sensitive.py` fabrique `data/sensitive.json` : les hôpitaux, cliniques, commissariats et mairies dont les civils comptent double dans le jeu, et dont l'un peut être le
+foyer d'infection d'une mission (voir le README du dépôt, « Lieux stratégiques… (lot 9) »). Il relie chaque position (longitude, latitude) à un immeuble des cartes **déjà converties**
+(`data/cities/*.json`, sans refaire la conversion) et n'inscrit que les lieux situés dans la zone de jeu de 600 m. Sources : la liste écrite à la main dans le script (`SITES`, avec l'adresse et la
+provenance de chaque position) et l'extrait d'OpenStreetMap `tools/city/sites_osm.json` (Overpass : `amenity` hospital, clinic, police ou townhall dans et autour des zones ; fabriqué par `--fetch`, qui
+réessaie jusqu'à 12 fois). `--osm export.json` en lit un autre (export Overpass « out center tags »), `--no-osm` l'ignore. `EXCLUDE` écarte avec sa raison un objet d'OpenStreetMap qui n'en est pas un
+(un cabinet médical étiqueté hôpital, des brigades de police). Licence ODbL, attribution à conserver. `--check` n'écrit rien et affiche le rapport (lieu gardé, hors zone, doublon, écarté ou « à vérifier »
+quand la position est loin de l'immeuble retenu). Un lieu qu'on ne sait pas situer à l'immeuble près n'est pas inscrit.
+
+État actuel : douze lieux, au moins un par secteur (Quartier latin 4, Montmartre 2, Les Halles 3, La Défense 2, Stade de France 1). Le centre de la zone de Montmartre, de La Défense et du Stade de France a été
+déplacé pour les contenir (`ZONE_CENTER` de `rezone.py`). Pour déplacer un disque : modifier `ZONE_CENTER`, lancer `python3 rezone.py <secteur>`, mettre la clé `zone` de la mission à jour, puis relancer
+`sensitive.py`. Mesurer d'abord ce que le déplacement coûte : population du disque, rayons des assauts et des objectifs de la mission (`radius` des vagues « assault » et des objectifs « hold » et « evac »
+se mesurent depuis le centre de la zone), repères nommés qui doivent rester dedans.
 
 ## Limites connues
 

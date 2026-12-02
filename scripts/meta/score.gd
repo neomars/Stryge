@@ -43,7 +43,7 @@ func reset() -> void:
 		"runners": 0, "objectives": 0, "obj_points": 0, "supports": 0, "held": 0, "protected": 0,
 		"hit_streak": 0, "hit_streak_best": 0, "clean_chain": 0, "clean_best": 0,
 		"specials": 0, "kills_colossus": 0, "kills_screamer": 0, "kills_alpha": 0, "waves": 0, "support_kills": 0,
-		"decoy_pulled": 0, "drone_seen": 0,
+		"decoy_pulled": 0, "drone_seen": 0, "boss": 0, "boss_points": 0,
 	}
 
 
@@ -124,10 +124,11 @@ func on_wave(n: int, pts: int) -> void:
 	_log("VAGUE %d TENUE  +%d" % [n, pts], "good")
 
 
-func on_collateral(n: int) -> void:
+## `w` : poids du lieu des civils (2 sous un lieu stratégique : ils coûtent double) ; les compteurs gardent le nombre réel de civils.
+func on_collateral(n: int, w: int = 1) -> void:
 	if n <= 0:
 		return
-	points += n * _pts("civ_collateral")
+	points += n * w * _pts("civ_collateral")
 	st["collateral"] += n
 	var before := chain
 	if chain > 0:
@@ -138,21 +139,29 @@ func on_collateral(n: int) -> void:
 	mult = tier_of(chain)
 	if before >= 5:
 		_log("SÉRIE ROMPUE (%d)" % before if chain == 0 else "SÉRIE RÉDUITE (%d > %d)" % [before, chain], "bad")
-	_log("%d  civil%s touché%s" % [n * _pts("civ_collateral"), "s" if n > 1 else "", "s" if n > 1 else ""], "bad")
+	_log("%d  civil%s touché%s%s" % [n * w * _pts("civ_collateral"), "s" if n > 1 else "", "s" if n > 1 else "", "  (lieu stratégique ×%d)" % w if w > 1 else ""], "bad")
 
 
-func on_eaten(n: int) -> void:
-	points += n * _pts("civ_eaten")
+func on_eaten(n: int, w: int = 1) -> void:
+	points += n * w * _pts("civ_eaten")
 	st["eaten"] += n
 
 
 ## Civils ensevelis sous un immeuble déjà perdu, rasé sur le conseil du jeu : le prix d'un civil dévoré, sans bavure ni série rompue.
-func on_contained(n: int) -> void:
+func on_contained(n: int, w: int = 1) -> void:
 	if n <= 0:
 		return
-	points += n * _pts("civ_eaten")
+	points += n * w * _pts("civ_eaten")
 	st["contained"] += n
-	_log("%d  immeuble perdu rasé (%d civil%s)" % [n * _pts("civ_eaten"), n, "s" if n > 1 else ""], "info")
+	_log("%d  immeuble perdu rasé (%d civil%s%s)" % [n * w * _pts("civ_eaten"), n, "s" if n > 1 else "", ", lieu stratégique ×%d" % w if w > 1 else ""], "info")
+
+
+## Le foyer d'infection de la mission est rasé : prime comptée à part au débriefing (`st["boss_points"]`).
+func on_boss(pts: int) -> void:
+	points += pts
+	st["boss"] = int(st.get("boss", 0)) + 1
+	st["boss_points"] = int(st.get("boss_points", 0)) + pts
+	_log("+%d  FOYER RASÉ" % pts, "good")
 
 
 func on_saved(n: int) -> void:
@@ -308,9 +317,12 @@ func finish(won: bool) -> Dictionary:
 		if d.time_left() > 1.0:
 			bonuses.append(["Secteur sécurisé avant l'aube (%d s)" % int(d.time_left()), int(d.time_left()) * _pts("time_left_per_s")])
 	var obj_pts: int = int(st["obj_points"])
-	var sub := points - obj_pts
+	var boss_pts: int = int(st.get("boss_points", 0))
+	var sub := points - obj_pts - boss_pts
 	if obj_pts > 0:
 		bonuses.push_front(["Objectifs accomplis (%d)" % int(st["objectives"]), obj_pts])
+	if boss_pts > 0:
+		bonuses.push_front(["Foyer d'infection rasé", boss_pts])
 	var total := sub
 	for b in bonuses:
 		total += int(b[1])
@@ -336,6 +348,7 @@ func finish(won: bool) -> Dictionary:
 		"contained": d.contained,                                               # dont ensevelis sous un immeuble perdu, rasé à raison
 		"collateral_weight": d.collateral_weight if d.collateral_counts else 0.0,
 		"saved": d.saved, "kills": d.kills, "destroyed": d.destroyed, "time": d.t,
+		"boss": d.boss_summary(),                                               # foyer d'infection de la mission (voir Director)
 		"mode": ctx.mode, "mutators": ctx.mutators.duplicate(), "waves": d.wave_n,
 		"objectives": ctx.objectives.summary() if ctx.objectives != null else {"secondary": [], "hidden": [], "done": 0, "points": 0},
 	}

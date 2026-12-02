@@ -18,7 +18,7 @@
  },
  "zone": {
   "cx": 0,
-  "cz": 0,
+  "cz": -170,
   "radius_m": 600
  },
  "start_zombies": 10,
@@ -206,8 +206,9 @@
  ],
  "primary": {
   "title": "Tenir les tours jusqu'à l'aube",
-  "text": "Moins de 60 civils perdus avant le lever du jour."
+  "text": "Moins de 60 civils perdus avant le lever du jour, et le foyer d'infection rasé."
  },
+ "boss": {"t": 260, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1500, "site": {"x": -57.9, "z": 198.1}},
  "max_active_objectives": 2,
  "objectives": [
   {

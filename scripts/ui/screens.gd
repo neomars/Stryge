@@ -374,6 +374,10 @@ func _page_bilan(res: Dictionary) -> Control:
 	_loss_rows(left, res)
 	left.add_child(UiKit.row("Infectés neutralisés", str(res["kills"])))
 	left.add_child(UiKit.row("Immeubles détruits", str(res["destroyed"])))
+	var boss_res: Dictionary = res.get("boss", {})
+	if bool(boss_res.get("on", false)):
+		var boss_down: bool = str(boss_res.get("state", "")) == "destroyed"
+		left.add_child(UiKit.row("Foyer d'infection", "rasé" if boss_down else "debout", UiKit.MAIN, UiKit.GOOD if boss_down else UiKit.WARN))
 	var acc: float = float(res["accuracy"])
 	left.add_child(UiKit.row("Obus lourds efficaces", "%d %%" % int(round(100.0 * acc)) if acc >= 0.0 else "—"))
 	left.add_child(UiKit.row("Meilleure série", "%d" % int(res["stats"]["chain_best"])))
@@ -620,6 +624,22 @@ func show_briefing() -> void:
 		left.add_child(UiKit.label("Civils tués par vos tirs : comptés à %d %% dans ce total (score et étoiles : 100 %%)." % int(round(ctx.director.collateral_weight * 100.0)), 14, UiKit.DIM))
 	# la règle du tireur, en une ligne (le détail est dans l'aide, touche H) ; le panneau est réduit au besoin par _fit_panel
 	left.add_child(UiKit.label("Raser un immeuble tue tous ses habitants : seulement s'il est déjà perdu (aide : H).", 14, UiKit.DIM))
+	# lieux stratégiques du secteur et foyer d'infection : une ligne chacun
+	if not ctx.buildings.sites.is_empty():
+		var site_names: Array = []
+		for s in ctx.buildings.sites:
+			site_names.append(str(s["name"]))
+		var sl := UiKit.label("Lieux stratégiques (leurs civils comptent double) : %s." % ", ".join(site_names), 14, UiKit.DIM)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size = Vector2(560, 0)
+		left.add_child(sl)
+	if ctx.director.boss_state == "pending":
+		var bt: int = int(ctx.director.boss.get("t", 240.0))
+		var bl := UiKit.label("Foyer d'infection vers %d:%02d : %d infectés en sortent, il faut le raser avant l'aube." % [bt / 60, bt % 60,
+				int(ctx.director.boss.get("zombies", 50))], 14, UiKit.WARN)
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.custom_minimum_size = Vector2(560, 0)
+		left.add_child(bl)
 	if ctx.objectives != null and not ctx.objectives.items.is_empty():
 		var n_sec := 0
 		var n_hid := 0

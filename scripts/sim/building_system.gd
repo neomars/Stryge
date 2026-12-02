@@ -11,6 +11,7 @@ const ST_RUINS := 2
 
 ## Plafond du coefficient de hauteur des points de vie d'un immeuble (100 PV jusqu'à 22 m, puis proportionnel à la hauteur).
 const HP_TALL_MAX := 2.0
+const Sensitive := preload("res://scripts/sim/sensitive.gd")
 var ctx
 var city
 var n := 0
@@ -33,6 +34,12 @@ var idle_t := PackedFloat32Array()
 var announced := PackedByteArray()
 var advised := PackedByteArray()       # conseils déjà donnés à la radio pour cet immeuble (bit 1 : raser, bit 2 : porte attaquée)
 var lost_latch := PackedByteArray()    # 1 : l'immeuble a atteint le seuil « perdu » et le reste tant qu'il contient des infectés (voir advice)
+var site_of := PackedInt32Array()      # lieu stratégique de l'immeuble : indice dans `sites`, -1 pour un immeuble ordinaire
+var sites: Array = []                  # lieux stratégiques du secteur : [{"b", "kind", "name", "id", "label"}] (data/sensitive.json)
+var site_weight := 2                   # poids des civils d'un lieu stratégique : ils comptent double
+var boss_b := -1                       # foyer d'infection de la mission (voir Director) : indice de l'immeuble, -1 s'il n'y en a pas
+var boss_hp0 := 1.0                    # points de vie du foyer à son éclosion (jauge du HUD)
+var boss_burst_s := 0.5                # un infecté sort du foyer toutes les `boss_burst_s` secondes
 var view = null                        # CityRenderer (set_state), null en test
 var h_max := 60.0
 var _grid := {}
@@ -67,6 +74,9 @@ func setup(p_ctx, p_city) -> void:
 	announced.resize(n)
 	advised.resize(n)
 	lost_latch.resize(n)
+	site_of.resize(n)
+	site_of.fill(-1)
+	boss_b = -1
 	h_max = 10.0
 	for i in n:
 		hp[i] = 100.0 * clampf(city.b_h[i] / 22.0, 1.0, HP_TALL_MAX)     # une tour tient au plus deux obus de 105 mm
@@ -75,6 +85,7 @@ func setup(p_ctx, p_city) -> void:
 		door_roll[i] = ctx.rng.randf()
 		h_max = maxf(h_max, city.b_h[i])
 		_insert(i)
+	_load_sites()
 	reroll_doors()
 
 
@@ -446,7 +457,7 @@ func _step_one(b: int, dt: float) -> void:
 			eat_t[b] -= ei
 			occ[b] -= 1
 			turning[b] += 1
-			ctx.director.civilian_lost(1, "inside", Vector2(city.b_cx[b], city.b_cz[b]))
+			ctx.director.civilian_lost(1, "inside", Vector2(city.b_cx[b], city.b_cz[b]), b)
 		flee_t[b] += dt
 		if flee_t[b] >= ctx.rule("flee_interval_s", 4.5) and occ[b] > 0:
 			flee_t[b] = 0.0
@@ -464,7 +475,8 @@ func _step_one(b: int, dt: float) -> void:
 		lost_latch[b] = 0
 	if zin[b] > 0 and (zin[b] >= int(ctx.rule("burst_threshold", 4.0)) or occ[b] <= 0):
 		burst_t[b] += dt
-		if burst_t[b] >= ctx.rule("burst_interval_s", 2.5):
+		var burst_iv: float = boss_burst_s if b == boss_b else ctx.rule("burst_interval_s", 2.5)     # le foyer se vide plus vite
+		if burst_t[b] >= burst_iv:
 			burst_t[b] = 0.0
 			if ctx.crowd.spawn_zombie_at_door(b):
 				zin[b] -= 1
@@ -475,8 +487,104 @@ func _step_one(b: int, dt: float) -> void:
 
 
 ## Immeuble à raser (conseil « raser » avec des habitants à ensevelir) : le rendu le colore en rouge, l'écran l'entoure et le marque sur la carte.
+## Le foyer d'infection est rouge tant qu'il tient, même vidé de ses habitants et de ses infectés.
 func is_raze_alert(b: int) -> bool:
+	if b == boss_b and b >= 0:
+		return status[b] == ST_OK
 	return status[b] == ST_OK and occ[b] > 0 and zin[b] > 0 and advice(b) == "raze"
+
+
+# ---------------------------------------------------------------- lieux stratégiques
+
+## Lieux stratégiques du secteur (data/sensitive.json, tools/city/sensitive.py) : chacun est retrouvé par le centre de son immeuble. Seule une
+## vraie carte de secteur en a (meta.sector du fichier de ville) : une ville générée n'en a pas. L'immeuble est relevé à l'effectif minimal de
+## son genre (un hôpital vide ne serait pas stratégique) et son nom devient un repère de la carte (nom affiché sous la visée).
+func _load_sites() -> void:
+	sites.clear()
+	var sector := str(city.meta.get("sector", ""))
+	if sector == "":
+		return
+	var cfg: Dictionary = Sensitive.load_cfg()
+	if cfg.is_empty():
+		return
+	site_weight = maxi(int(cfg.get("weight", 2)), 1)
+	var kinds: Dictionary = cfg.get("kinds", {})
+	for s in Sensitive.sites_of(cfg, sector):
+		var b := building_at(float(s["x"]), float(s["z"]))
+		if b < 0 or site_of[b] >= 0:
+			continue
+		var kind := str(s.get("kind", ""))
+		var kd: Dictionary = kinds.get(kind, {})
+		var label := str(kd.get("short", "LIEU STRATÉGIQUE"))
+		var nm := str(s.get("name", label))
+		occ[b] = maxi(occ[b], int(kd.get("occ_min", 0)))
+		occ_max[b] = maxi(occ_max[b], occ[b])
+		site_of[b] = sites.size()
+		sites.append({"b": b, "kind": kind, "name": nm, "id": str(s.get("id", "")), "label": label})
+		var known := false
+		for pl in city.places:
+			if str(pl["n"]) == nm and str(pl["k"]) == kind:
+				known = true
+		if not known:
+			city.places.append({"n": nm, "x": float(city.b_cx[b]), "z": float(city.b_cz[b]), "k": kind,
+					"r": maxf(float(city.b_w[b]), float(city.b_d[b])) * 0.5 + 10.0})
+
+
+## Redessine les lieux stratégiques (leur effectif a été relevé après la construction du rendu).
+func mark_sites() -> void:
+	for s in sites:
+		_mark(int(s["b"]))
+
+
+func is_strategic(b: int) -> bool:
+	return b >= 0 and b < n and site_of[b] >= 0
+
+
+## Poids des civils d'un immeuble : 2 pour un lieu stratégique (pertes, score et sauvetages comptent double), 1 sinon.
+func weight(b: int) -> int:
+	return site_weight if is_strategic(b) else 1
+
+
+## Lieu stratégique de l'immeuble ({} si c'est un immeuble ordinaire).
+func site(b: int) -> Dictionary:
+	if not is_strategic(b):
+		return {}
+	return sites[site_of[b]]
+
+
+# ---------------------------------------------------------------- foyer d'infection (boss)
+
+## Fait de l'immeuble b le foyer d'infection de la mission : ses habitants sont déjà perdus (ils n'entrent dans aucun compte, ni pertes ni
+## bavure), `zombies` infectés sont dedans et en sortent par la porte, un toutes les `burst_s` secondes ; les raser avec lui les tue. Il est
+## `hp_mult` fois plus solide qu'un immeuble de sa hauteur. Voir Director (éclosion, victoire seulement s'il est rasé).
+func start_boss(b: int, zombies: int, hp_mult: float, burst_s: float) -> void:
+	boss_b = b
+	boss_burst_s = maxf(burst_s, 0.05)
+	occ[b] = 0
+	turning[b] = 0
+	zin[b] = maxi(zombies, 1)
+	siege[b] = door_hp[b]                       # porte déjà forcée
+	announced[b] = 1
+	advised[b] = 3
+	lost_latch[b] = 1
+	burst_t[b] = 0.0
+	hp[b] = hp[b] * maxf(hp_mult, 1.0)
+	boss_hp0 = hp[b]
+	fire[b] = maxf(fire[b], 0.25)
+	_active[b] = true
+	_mark(b)
+
+
+## Le foyer est-il encore debout ?
+func boss_standing() -> bool:
+	return boss_b >= 0 and status[boss_b] == ST_OK
+
+
+## Solidité restante du foyer, de 1 (intact) à 0 (rasé).
+func boss_hp_frac() -> float:
+	if boss_b < 0 or boss_hp0 <= 0.0:
+		return 0.0
+	return clampf(hp[boss_b] / boss_hp0, 0.0, 1.0)
 
 
 func _mark(b: int) -> void:
