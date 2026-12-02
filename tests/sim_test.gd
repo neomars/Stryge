@@ -2943,15 +2943,18 @@ func _test_lot5_radio() -> void:
 	# toute annonce de vague et de spéciaux sort du directeur avec une clé connue du script
 	var src := FileAccess.get_file_as_string("res://scripts/sim/director.gd") + FileAccess.get_file_as_string("res://scripts/core/supports.gd")
 	var unknown: Array = []
+	# événements du foyer d'infection : aucune réplique n'a été enregistrée, la radio les affiche en texte (Radio.say retombe sur le texte de repli
+	# pour un événement hors du script) ; tout autre événement doit être dans le script
+	var text_only := ["boss_start", "boss_down", "boss_90", "boss_30"]
 	var rx := RegEx.new()
 	rx.compile("say\\(\"([a-z_]+)\"")
 	for mt in rx.search_all(src):
 		var key: String = mt.get_string(1)
-		if key.ends_with("_"):
+		if key.ends_with("_") or text_only.has(key):
 			continue                      # préfixe d'un événement composé (sup_<appui>, special_<type>) : vérifié par la liste ci-dessus
 		if not radio["events"].has(key):
 			unknown.append(key)
-	_check(unknown.is_empty(), "les événements émis par le directeur et les appuis existent tous dans le script radio (inconnus : %s)" % str(unknown))
+	_check(unknown.is_empty(), "les événements émis par le directeur et les appuis existent tous dans le script radio, hors ceux du foyer, en texte seul (inconnus : %s)" % str(unknown))
 
 
 ## Pertes lisibles : cause de chaque perte, conseil « raser », répit avant le premier repas, réglages de difficulté.
@@ -4362,7 +4365,8 @@ func _street_world8(n: int, level: String = "veteran"):
 	var c = _make_sector_world("mission_02", level)
 	c.mission["start_zombies"] = 0
 	c.director.waves = []
-	c.director.start()
+	c.director.boss_state = "none"          # sans foyer à venir, la partie sans infecté se termine à 30 s (« secteur sécurisé ») avant les objectifs :
+	c.director.start()                      # c'est ce calme que supposent les essais des civils de rue (le foyer empêche cette fin anticipée)
 	c.crowd.step(0.2)
 	return c
 

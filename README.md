@@ -47,7 +47,7 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 | Pertes lisibles : bandeau « N civils perdus » avec la cause, la direction et la distance, compteur détaillé (immeubles, rue, tirs, rasés), conseil **RASER : OUI / NON** sous la visée et sur chaque immeuble menacé, explications à la radio, détail au bilan | fait |
 | Savoir quoi faire maintenant : bandeau **URGENT** (quoi, où, avec quelle arme), immeuble à raser **rouge** dans la scène, sur le cadre et sur la minicarte, viseur attiré vers la zone urgente **en Recrue seulement**, texte de l'écran de jeu agrandi (3 tailles, touche T) | fait ; **jamais joué par un humain** (voir « Limites connues ») |
 | Zone de jeu réduite de moitié (disque de 600 m de rayon) : vagues, objectifs, évacuations et bouches de métro ramenés dedans | fait ; c'est **ma lecture de « périmètre ÷ 2 »**, voir « Zone réduite… (lot 8) » |
-| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; **douze lieux réels, au moins un par secteur** (Quartier latin 4, Montmartre 2, Les Halles 3, La Défense 2, Stade de France 1), après déplacement du disque de jeu de Montmartre, de La Défense et du Stade ; **jamais joué, essais du lot 9 non exécutés** (voir « Lieux stratégiques… (lot 9) ») |
+| Lieux stratégiques (hôpital, commissariat, mairie) dont les civils comptent double, et **foyer d'infection** (boss) : à mi-nuit un de ces lieux tombe, 50 infectés en sortent et il faut le raser avant l'aube | fait ; **douze lieux réels, au moins un par secteur** (Quartier latin 4, Montmartre 2, Les Halles 3, La Défense 2, Stade de France 1), après déplacement du disque de jeu de Montmartre, de La Défense et du Stade ; **essais du lot 9 passés en intégration continue, jamais joué par un humain** (voir « Lieux stratégiques… (lot 9) ») |
 | Recrue : deux fois moins d'infectés dans les vagues | fait (clé `zombies` de `data/difficulty.json`) |
 | Carré rouge sur les infectés cachés derrière un immeuble (Recrue et Vétéran), tir guidé jusqu'à la rue | fait ; **jamais joué par un humain** |
 | Rechargement propre à chaque arme : changer d'arme n'attend plus | fait |
@@ -556,9 +556,12 @@ Réglages : `t`, `hp_mult`, `burst_s`, `points`, `site` dans les missions ; `occ
 
 - **Vérifié** : la syntaxe des 42 scripts (analyseur `gdparse` de gdtoolkit 4.5.0 : syntaxe seulement, pas les types) ; les données (JSON valides, `tools/city/sensitive.py`
   reproduit `data/sensitive.json`, les douze lieux retrouvent leur immeuble par le même test de point que le jeu, dans la zone ; réseau connexe, 9 évacuations joignables, 8 bouches de métro dans le disque et immeuble de repli valide dans les cinq secteurs, mesurés en Python sur les fichiers) ; l'effectif de la Recrue (calcul Python qui reprend `apply_difficulty` sur les cinq missions).
-- **Non vérifié : aucune exécution du jeu.** Le moteur n'a pas pu être lancé dans l'environnement où ce lot a été écrit (le lancement du binaire a été refusé). Les essais du lot 9
-  (`tests/sim_test.gd`, `_test_lot9`), la suite complète, les parties du robot avec un foyer et les captures **n'ont pas été exécutés**. À lancer avant de s'y fier :
-  `godot --headless --path . -s tests/sim_test.gd -- --lot9`, puis la suite complète et `-- --botsonly --bots=16` (secteur et difficulté au choix) pour juger l'équilibrage du foyer.
+- **Vérifié par la suite d'essais** (GitHub Actions, moteur Godot 4.7.2, `.github/workflows/build.yml`, essai à blanc du 2 décembre 2026 sur la branche de développement) : **0 échec**, y compris tous les essais
+  du lot 9 (douze lieux retrouvés dans leur zone, compte double, éclosion et destruction du foyer, repli, Recrue à moitié moins d'infectés) et les parties du robot à Montmartre avec le disque déplacé
+  (4 victoires sur 4). Le même essai produit l'`.exe`, le `.deb`, l'application macOS et le `.dmg`, et les contrôles du binaire exporté (`--export-check`) passent. La première exécution (étiquette `v1.1.0`) avait deux échecs, corrigés :
+  les événements radio du foyer, qui n'ont pas de voix (l'essai les accepte désormais en texte seul), et l'essai des civils de rue, qui supposait que la partie sans infecté s'arrête d'elle-même à 30 s.
+- **Non vérifié** : le robot sur les autres secteurs et le jugement de l'équilibrage du foyer (`godot --headless --path . -s tests/sim_test.gd -- --botsonly --bots=16`, secteur et difficulté au choix) ; les captures d'écran ;
+  le rendu des étiquettes et du bandeau du foyer avec les nouveaux noms de lieux (aucun essai ne regarde l'image).
 - **Jamais joué par un humain** : solidité (×4), cadence (une sortie par 0,5 s), date (4:00), prime et obligation de raser le foyer sont des valeurs de départ. En Recrue, le foyer est le
   seul moment où le joueur doit passer au 105 mm sous pression : à surveiller.
 
@@ -1386,10 +1389,10 @@ Les messages d'erreur ALSA (pas de carte son) et « ObjectDB instances leaked »
 
 **Obtenir les fichiers.** Onglet *Actions* du dépôt > *Compilation (exe, deb, dmg)* > *Run workflow* : les trois fichiers sont dans les
 *Artifacts* de l'exécution. Pour une *Release* GitHub (fichiers + `SHA256SUMS.txt`), pousser une étiquette qui correspond à
-`config/version` de `project.godot` (aujourd'hui `1.0.0`) :
+`config/version` de `project.godot` (aujourd'hui `1.1.0`) :
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.1.0 && git push origin v1.1.0
 ```
 
 Avant de fabriquer quoi que ce soit, le workflow lance la suite d'essais, vérifie que la version est la même dans `project.godot` et
@@ -1407,7 +1410,7 @@ Chaque `audio/**/*.wav.import` contient `importer="keep"` (fichier livré tel qu
 ```bash
 godot --headless --path . --import
 godot --headless --path . --export-release "Linux (x86_64)" build/linux/stryge.x86_64
-tools/release/build_deb.sh build/linux/stryge.x86_64 1.0.0 build   # paquet .deb
+tools/release/build_deb.sh build/linux/stryge.x86_64 1.1.0 build   # paquet .deb
 ```
 
 **Ce que ces fichiers ne sont pas.**
@@ -1481,5 +1484,5 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
   19 × 13 m, que le jeu traite comme une clinique parce qu'OpenStreetMap la nomme ainsi). La mairie du 5e est au bord du disque. Les positions viennent d'OpenStreetMap et du géocodeur national, recalées sur les immeubles de la carte (BD TOPO) :
   un immeuble peut être une partie seulement du bâtiment réel. Le foyer de repli (`boss.site`) ne sert plus que si tous les lieux d'un secteur sont tombés.
   `tools/city/stations.json` remplace le dépôt de stations de métro d'origine, dont l'accès a été refusé : ses positions sont celles des accès déjà placés, un peu approchées (voir `tools/city/README.md`).
-- **Le foyer d'infection n'a jamais été joué, et le lot 9 n'a jamais été exécuté** (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
+- **Le foyer d'infection n'a jamais été joué par un humain** : le lot 9 est couvert par la suite d'essais, qui passe (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
   niveaux ; sa date, sa solidité, sa cadence et sa prime sont des valeurs de départ. Les répliques radio du foyer n'ont pas de voix enregistrée (texte seulement).
