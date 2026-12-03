@@ -21,6 +21,8 @@ extends RefCounted
 ##
 ## Tout passe par step(dt), appelé par le directeur. Aucune dépendance au rendu : les tests l'exécutent tels quels.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const SECONDARY_TYPES := ["hold", "evac", "hunt", "intercept"]
 const HIDDEN_TYPES := ["shell_kills", "long_shot", "chain", "clean_run", "sharp"]
 const TICK := 0.25            # cadence des vérifications (s de simulation)
@@ -177,7 +179,7 @@ func finish() -> void:
 	for it in items:
 		if it["state"] == "active":
 			it["state"] = "failed"
-			it["why"] = "Mission terminée."
+			it["why"] = Lang.t("Mission terminée.")
 			it["t_done"] = ctx.time
 
 
@@ -285,9 +287,9 @@ func _announce(it: Dictionary) -> void:
 			params["hunt_n"] = int(def["count"])
 		"intercept":
 			params["grp_n"] = int(it["total"])
-	var fb := "Base : nouvel objectif — %s. %s" % [it["title"], str(def.get("text", ""))]
+	var fb := Lang.t("Base : nouvel objectif — %s. %s") % [it["title"], str(def.get("text", ""))]
 	ctx.say("obj_" + str(it["type"]), params, fb, "alert")
-	_toast("NOUVEL OBJECTIF", str(it["title"]), "new")
+	_toast(Lang.t("NOUVEL OBJECTIF"), str(it["title"]), "new")
 
 
 # ---------------------------------------------------------------- suivi
@@ -309,10 +311,10 @@ func _update(it: Dictionary) -> void:
 	if it["state"] == "active" and left > 0.0 and float(it["dur"]) >= 50.0:
 		if left <= 30.0 and (int(it["warn"]) & 1) == 0:
 			it["warn"] = int(it["warn"]) | 1
-			ctx.say("obj_time30", {}, "Nocturne 2-1 : trente secondes sur l'objectif.", "info")
+			ctx.say("obj_time30", {}, Lang.t("Nocturne 2-1 : trente secondes sur l'objectif."), "info")
 		elif left <= 10.0 and (int(it["warn"]) & 2) == 0:
 			it["warn"] = int(it["warn"]) | 2
-			ctx.say("obj_time10", {}, "Tireur : dix secondes.", "info")
+			ctx.say("obj_time10", {}, Lang.t("Tireur : dix secondes."), "info")
 
 
 func _update_hold(it: Dictionary, left: float) -> void:
@@ -324,17 +326,17 @@ func _update_hold(it: Dictionary, left: float) -> void:
 	var dur := float(it["dur"])
 	it["progress"] = clampf(1.0 - left / dur, 0.0, 1.0)
 	var door := 100 if gone else int(round(100.0 * (1.0 - clampf(bs.siege[b] / maxf(bs.door_hp[b], 1.0), 0.0, 1.0))))
-	it["detail"] = "Occupants %d   ·   porte %d %%" % [bs.occ[b], door]
+	it["detail"] = Lang.t("Occupants %d   ·   porte %d %%") % [bs.occ[b], door]
 	for r in it["reinforce"]:
 		if not r["done"] and d.t - float(it["t_start"]) >= float(r["at"]):
 			r["done"] = true
 			if ctx.crowd.spawn_assault(b, int(r["zombies"])) > 0:
 				bs.mark_active(b)
-				ctx.say("obj_reinforce", {}, "Nocturne 2-1 : nouveaux infectés sur l'immeuble protégé.", "alert")
+				ctx.say("obj_reinforce", {}, Lang.t("Nocturne 2-1 : nouveaux infectés sur l'immeuble protégé."), "alert")
 	if gone:
-		_fail(it, "L'immeuble a été détruit.")
+		_fail(it, Lang.t("L'immeuble a été détruit."))
 	elif inside:
-		_fail(it, "Des infectés sont entrés dans l'immeuble.")
+		_fail(it, Lang.t("Des infectés sont entrés dans l'immeuble."))
 	elif left <= 0.0:
 		_succeed(it)
 
@@ -345,26 +347,26 @@ func _update_evac(it: Dictionary, left: float) -> void:
 	var got: int = ctx.director.saved - int(it["base"])
 	var need: int = int(it["target"])
 	it["progress"] = clampf(float(got) / float(need), 0.0, 1.0)
-	it["detail"] = "Évacués %d / %d" % [mini(got, need), need]
+	it["detail"] = Lang.t("Évacués %d / %d") % [mini(got, need), need]
 	if got >= need:
 		_succeed(it)
 	elif left <= 0.0:
-		_fail(it, "Temps écoulé.")
+		_fail(it, Lang.t("Temps écoulé."))
 	else:
 		var still: int = ctx.crowd.n_civils + (bs.occ[b] if bs.status[b] == bs.ST_OK else 0)
 		if need - got > still:
-			_fail(it, "Il ne reste plus assez de civils.")
+			_fail(it, Lang.t("Il ne reste plus assez de civils."))
 
 
 func _update_hunt(it: Dictionary, left: float) -> void:
 	var got: int = ctx.director.kills - int(it["base"])
 	var need: int = int(it["target"])
 	it["progress"] = clampf(float(got) / float(need), 0.0, 1.0)
-	it["detail"] = "Neutralisés %d / %d" % [mini(got, need), need]
+	it["detail"] = Lang.t("Neutralisés %d / %d") % [mini(got, need), need]
 	if got >= need:
 		_succeed(it)
 	elif left <= 0.0:
-		_fail(it, "Temps écoulé.")
+		_fail(it, Lang.t("Temps écoulé."))
 
 
 func _update_intercept(it: Dictionary, left: float) -> void:
@@ -382,13 +384,13 @@ func _update_intercept(it: Dictionary, left: float) -> void:
 	var allow := int(it["def"].get("allow", 2))
 	var total: int = it["total"]
 	it["progress"] = clampf(float(total - alive) / float(maxi(total, 1)), 0.0, 1.0)
-	it["detail"] = "Restants %d   ·   entrés %d / %d" % [alive, it["entered"], allow]
+	it["detail"] = Lang.t("Restants %d   ·   entrés %d / %d") % [alive, it["entered"], allow]
 	if it["entered"] > allow:
-		_fail(it, "Le groupe a atteint les immeubles.")
+		_fail(it, Lang.t("Le groupe a atteint les immeubles."))
 	elif alive == 0:
 		_succeed(it)
 	elif left <= 0.0:
-		_fail(it, "Temps écoulé.")
+		_fail(it, Lang.t("Temps écoulé."))
 
 
 ## Un infecté marqué entre dans un immeuble (appelé par la foule).
@@ -426,8 +428,8 @@ func _check_hidden(it: Dictionary) -> void:
 	it["pts"] = pts
 	if ctx.score != null:
 		ctx.score.add_objective(str(it["title"]), pts)
-	_toast("OBJECTIF CACHÉ ACCOMPLI", str(it["title"]), "hidden", pts)
-	ctx.say("obj_hidden", {}, "Base : objectif de bonus accompli — %s." % it["title"], "good")
+	_toast(Lang.t("OBJECTIF CACHÉ ACCOMPLI"), str(it["title"]), "hidden", pts)
+	ctx.say("obj_hidden", {}, Lang.t("Base : objectif de bonus accompli — %s.") % it["title"], "good")
 
 
 # ---------------------------------------------------------------- résultats
@@ -444,16 +446,16 @@ func _succeed(it: Dictionary) -> void:
 	it["progress"] = 1.0
 	if ctx.score != null:
 		ctx.score.add_objective(str(it["title"]), pts)
-	_toast("OBJECTIF ACCOMPLI", str(it["title"]), "done", pts)
-	ctx.say("obj_done", {}, "Base : objectif accompli — %s." % it["title"], "good")
+	_toast(Lang.t("OBJECTIF ACCOMPLI"), str(it["title"]), "done", pts)
+	ctx.say("obj_done", {}, Lang.t("Base : objectif accompli — %s.") % it["title"], "good")
 
 
 func _fail(it: Dictionary, why: String) -> void:
 	it["state"] = "failed"
 	it["why"] = why
 	it["t_done"] = ctx.time
-	_toast("OBJECTIF PERDU", str(it["title"]), "failed")
-	ctx.say("obj_failed", {}, "Base : objectif perdu — %s." % it["title"], "alert")
+	_toast(Lang.t("OBJECTIF PERDU"), str(it["title"]), "failed")
+	ctx.say("obj_failed", {}, Lang.t("Base : objectif perdu — %s.") % it["title"], "alert")
 
 
 func _toast(text: String, sub: String, kind: String, pts: int = 0) -> void:

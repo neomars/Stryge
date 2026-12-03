@@ -2,6 +2,7 @@ extends RefCounted
 ## Profil du joueur : XP et grade, crédits d'appui, améliorations, médailles, cosmétiques, statistiques de carrière.
 ## Sauvegardé en JSON (user://profile.json) ; `path` vide = profil en mémoire seulement (essais, pilote automatique).
 
+const Lang := preload("res://scripts/core/lang.gd")
 const Upgrades := preload("res://scripts/meta/upgrades.gd")
 const Campaign := preload("res://scripts/meta/campaign.gd")
 const Daily := preload("res://scripts/meta/daily.gd")
@@ -151,6 +152,8 @@ func from_dict(d: Dictionary) -> void:
 			settings["picked"] = true                            # niveau choisi par le joueur (et non enregistré par défaut) : voir Campaign.start_level
 		if se.has("text"):
 			settings["text"] = clampi(int(se["text"]), 0, 2)     # taille du texte de l'écran de jeu (touche T) : 0 normal, 1 grand, 2 très grand
+		if Lang.CODES.has(str(se.get("lang", ""))):
+			settings["lang"] = str(se["lang"])                   # langue du jeu : voir scripts/core/lang.gd
 
 
 ## Charge le fichier. Retourne vrai si un profil a été lu ; un fichier corrompu est mis de côté (.bad).
@@ -248,11 +251,11 @@ func next_level(id: String) -> Dictionary:
 func can_buy(id: String) -> Dictionary:
 	var nl := next_level(id)
 	if nl.is_empty():
-		return {"ok": false, "why": "niveau maximal" if defs.up_by_id.has(id) else "inconnu"}
+		return {"ok": false, "why": Lang.t("niveau maximal") if defs.up_by_id.has(id) else Lang.t("inconnu")}
 	if grade_index() < int(nl["grade"]):
-		return {"ok": false, "why": "grade requis : %s" % defs.grades[int(nl["grade"])]["name"]}
+		return {"ok": false, "why": Lang.t("grade requis : %s") % defs.grades[int(nl["grade"])]["name"]}
 	if credits < int(nl["cost"]):
-		return {"ok": false, "why": "il manque %d crédits" % (int(nl["cost"]) - credits)}
+		return {"ok": false, "why": Lang.t("il manque %d crédits") % (int(nl["cost"]) - credits)}
 	return {"ok": true, "why": ""}
 
 
@@ -305,14 +308,14 @@ func unlock_text(id: String) -> String:
 		return ""
 	var u: Dictionary = defs.cos_by_id[id].get("unlock", {})
 	if u.has("default"):
-		return "acquis"
+		return Lang.t("acquis")
 	if u.has("medal"):
 		var m: Dictionary = defs.medal_by_id.get(str(u["medal"]), {})
-		return "médaille « %s »" % str(m.get("name", u["medal"]))
+		return Lang.t("médaille « %s »") % str(m.get("name", u["medal"]))
 	if u.has("cost"):
-		return "%d crédits, grade %s" % [int(u["cost"]), defs.grades[int(u.get("grade", 0))]["name"]]
+		return Lang.t("%d crédits, grade %s") % [int(u["cost"]), defs.grades[int(u.get("grade", 0))]["name"]]
 	if u.has("grade"):
-		return "grade %s" % defs.grades[int(u["grade"])]["name"]
+		return Lang.t("grade %s") % defs.grades[int(u["grade"])]["name"]
 	return ""
 
 
@@ -321,11 +324,11 @@ func can_buy_cosmetic(id: String) -> Dictionary:
 		return {"ok": false, "why": "inconnu"}
 	var u: Dictionary = defs.cos_by_id[id].get("unlock", {})
 	if not u.has("cost") or owned.has(id):
-		return {"ok": false, "why": "non vendu" if not u.has("cost") else "déjà acheté"}
+		return {"ok": false, "why": Lang.t("non vendu") if not u.has("cost") else Lang.t("déjà acheté")}
 	if grade_index() < int(u.get("grade", 0)):
-		return {"ok": false, "why": "grade requis : %s" % defs.grades[int(u.get("grade", 0))]["name"]}
+		return {"ok": false, "why": Lang.t("grade requis : %s") % defs.grades[int(u.get("grade", 0))]["name"]}
 	if credits < int(u["cost"]):
-		return {"ok": false, "why": "il manque %d crédits" % (int(u["cost"]) - credits)}
+		return {"ok": false, "why": Lang.t("il manque %d crédits") % (int(u["cost"]) - credits)}
 	return {"ok": true, "why": ""}
 
 
@@ -654,51 +657,51 @@ func apply_mission(res: Dictionary, mission_id: String, xp_mult: float = 1.0, cr
 		var ec: Dictionary = defs.mode_cfg("endless")
 		var ex: Dictionary = ec.get("xp", {})
 		var cr: Dictionary = ec.get("credits", {})
-		_line(xl, "Score (%s points)" % _fmt(total), float(total) * float(ex.get("per_score", 0.0)))
-		_line(cl, "Score (%s points)" % _fmt(total), float(total) * float(cr.get("per_score", 0.0)))
-		_line(xl, "Vagues tenues (%d)" % waves_n, float(ex.get("per_wave", 0)) * waves_n)
-		_line(cl, "Vagues tenues (%d)" % waves_n, float(cr.get("per_wave", 0)) * waves_n)
-		_line(xl, "Patrouille (%d min)" % mins_n, float(ex.get("per_min", 0)) * mins_n)
-		_line(cl, "Patrouille (%d min)" % mins_n, float(cr.get("per_min", 0)) * mins_n)
+		_line(xl, Lang.t("Score (%s points)") % _fmt(total), float(total) * float(ex.get("per_score", 0.0)))
+		_line(cl, Lang.t("Score (%s points)") % _fmt(total), float(total) * float(cr.get("per_score", 0.0)))
+		_line(xl, Lang.t("Vagues tenues (%d)") % waves_n, float(ex.get("per_wave", 0)) * waves_n)
+		_line(cl, Lang.t("Vagues tenues (%d)") % waves_n, float(cr.get("per_wave", 0)) * waves_n)
+		_line(xl, Lang.t("Patrouille (%d min)") % mins_n, float(ex.get("per_min", 0)) * mins_n)
+		_line(cl, Lang.t("Patrouille (%d min)") % mins_n, float(cr.get("per_min", 0)) * mins_n)
 	else:
-		_line(xl, "Score (%s points)" % _fmt(total), float(total) * float(cx.get("per_score", 0.0)))
-		_line(cl, "Score (%s points)" % _fmt(total), float(total) * float(cc.get("per_score", 0.0)))
+		_line(xl, Lang.t("Score (%s points)") % _fmt(total), float(total) * float(cx.get("per_score", 0.0)))
+		_line(cl, Lang.t("Score (%s points)") % _fmt(total), float(total) * float(cc.get("per_score", 0.0)))
 	if won and not is_endless:
-		_line(xl, "Victoire", float(cx.get("win", 0)))
-		_line(cl, "Victoire", float(cc.get("win", 0)))
+		_line(xl, Lang.t("Victoire"), float(cx.get("win", 0)))
+		_line(cl, Lang.t("Victoire"), float(cc.get("win", 0)))
 		if is_camp:
-			_line(xl, "Étoiles (%d)" % int(res.get("n_stars", 0)), float(cx.get("per_star", 0)) * int(res.get("n_stars", 0)))
-			_line(cl, "Étoiles (%d)" % int(res.get("n_stars", 0)), float(cc.get("per_star", 0)) * int(res.get("n_stars", 0)))
+			_line(xl, Lang.t("Étoiles (%d)") % int(res.get("n_stars", 0)), float(cx.get("per_star", 0)) * int(res.get("n_stars", 0)))
+			_line(cl, Lang.t("Étoiles (%d)") % int(res.get("n_stars", 0)), float(cc.get("per_star", 0)) * int(res.get("n_stars", 0)))
 	if n_obj > 0:
-		_line(xl, "Objectifs réussis (%d)" % n_obj, float(cx.get("per_objective", 0)) * n_obj)
-		_line(cl, "Objectifs réussis (%d)" % n_obj, float(cc.get("per_objective", 0)) * n_obj)
+		_line(xl, Lang.t("Objectifs réussis (%d)") % n_obj, float(cx.get("per_objective", 0)) * n_obj)
+		_line(cl, Lang.t("Objectifs réussis (%d)") % n_obj, float(cc.get("per_objective", 0)) * n_obj)
 	if n_hid > 0:
-		_line(xl, "Objectifs bonus découverts (%d)" % n_hid, float(cx.get("per_hidden", 0)) * n_hid)
-		_line(cl, "Objectifs bonus découverts (%d)" % n_hid, float(cc.get("per_hidden", 0)) * n_hid)
+		_line(xl, Lang.t("Objectifs bonus découverts (%d)") % n_hid, float(cx.get("per_hidden", 0)) * n_hid)
+		_line(cl, Lang.t("Objectifs bonus découverts (%d)") % n_hid, float(cc.get("per_hidden", 0)) * n_hid)
 	if new_stars > 0:
-		_line(xl, "Nouvelle%s étoile%s (%d)" % ["s" if new_stars > 1 else "", "s" if new_stars > 1 else "", new_stars], float(cx.get("new_star", 0)) * new_stars)
-		_line(cl, "Nouvelle%s étoile%s (%d)" % ["s" if new_stars > 1 else "", "s" if new_stars > 1 else "", new_stars], float(cc.get("new_star", 0)) * new_stars)
+		_line(xl, Lang.n("Nouvelle étoile (%d)", "Nouvelles étoiles (%d)", new_stars) % new_stars, float(cx.get("new_star", 0)) * new_stars)
+		_line(cl, Lang.n("Nouvelle étoile (%d)", "Nouvelles étoiles (%d)", new_stars) % new_stars, float(cc.get("new_star", 0)) * new_stars)
 	if new_rating:
-		_line(xl, "Meilleure note : %s" % RATINGS[rating_rank], float(cx.get("new_best_rating", 0)))
-		_line(cl, "Meilleure note : %s" % RATINGS[rating_rank], float(cc.get("new_best_rating", 0)))
+		_line(xl, Lang.t("Meilleure note : %s") % RATINGS[rating_rank], float(cx.get("new_best_rating", 0)))
+		_line(cl, Lang.t("Meilleure note : %s") % RATINGS[rating_rank], float(cc.get("new_best_rating", 0)))
 	if not won and not is_endless:
-		_scale_lines(xl, float(cx.get("loss_fraction", 0.4)), "Mission perdue")
-		_scale_lines(cl, float(cc.get("loss_fraction", 0.5)), "Mission perdue")
+		_scale_lines(xl, float(cx.get("loss_fraction", 0.4)), Lang.t("Mission perdue"))
+		_scale_lines(cl, float(cc.get("loss_fraction", 0.5)), Lang.t("Mission perdue"))
 	if absf(xp_mult - 1.0) > 0.001:
-		_scale_lines(xl, xp_mult, "Difficulté (×%s)" % str(snappedf(xp_mult, 0.01)).replace(".", ","))
+		_scale_lines(xl, xp_mult, Lang.t("Difficulté (×%s)") % Lang.dec(str(snappedf(xp_mult, 0.01))))
 	if absf(credit_mult - 1.0) > 0.001:
-		_scale_lines(cl, credit_mult, "Difficulté (×%s)" % str(snappedf(credit_mult, 0.01)).replace(".", ","))
+		_scale_lines(cl, credit_mult, Lang.t("Difficulté (×%s)") % Lang.dec(str(snappedf(credit_mult, 0.01))))
 	var mm := float(extra.get("mut_mult", 1.0))
 	if absf(mm - 1.0) > 0.001:
-		var mlabel := "Mutateurs (×%s)" % str(snappedf(mm, 0.01)).replace(".", ",")
+		var mlabel := Lang.t("Mutateurs (×%s)") % Lang.dec(str(snappedf(mm, 0.01)))
 		_scale_lines(xl, mm, mlabel)
 		_scale_lines(cl, mm, mlabel)
 	var xb := float(md.get("xp_bonus", 0.0))
 	if xb > 0.0:
-		_scale_lines(xl, 1.0 + xb, "Mentor (+%d %%)" % int(round(xb * 100.0)))
+		_scale_lines(xl, 1.0 + xb, Lang.t("Mentor (+%d %%)") % int(round(xb * 100.0)))
 	var cb := float(md.get("credit_bonus", 0.0))
 	if cb > 0.0:
-		_scale_lines(cl, 1.0 + cb, "Intendant (+%d %%)" % int(round(cb * 100.0)))
+		_scale_lines(cl, 1.0 + cb, Lang.t("Intendant (+%d %%)") % int(round(cb * 100.0)))
 	var daily_rep := {}
 	if mode == "daily":
 		daily_rep = _record_daily(str(extra.get("date", "")), total, won, str(res.get("rating", "—")), extra)
@@ -706,13 +709,13 @@ func apply_mission(res: Dictionary, mission_id: String, xp_mult: float = 1.0, cr
 			var dc: Dictionary = defs.mode_cfg("daily")
 			var fs: Dictionary = dc.get("first", {})
 			var ss: Dictionary = dc.get("streak", {})
-			_line(xl, "Premier défi du jour réussi", float(fs.get("xp", 0)))
-			_line(cl, "Premier défi du jour réussi", float(fs.get("credits", 0)))
+			_line(xl, Lang.t("Premier défi du jour réussi"), float(fs.get("xp", 0)))
+			_line(cl, Lang.t("Premier défi du jour réussi"), float(fs.get("credits", 0)))
 			var sn := int(daily_rep["streak"])
 			if sn >= 2:
 				var cap := mini(sn, int(ss.get("max_days", 7)))
-				_line(xl, "Série de %d jours" % sn, float(ss.get("xp", 0)) * cap)
-				_line(cl, "Série de %d jours" % sn, float(ss.get("credits", 0)) * cap)
+				_line(xl, Lang.t("Série de %d jours") % sn, float(ss.get("xp", 0)) * cap)
+				_line(cl, Lang.t("Série de %d jours") % sn, float(ss.get("credits", 0)) * cap)
 	var gain_xp := _sum(xl)
 	var gain_cr := _sum(cl)
 	xp += gain_xp
@@ -782,9 +785,7 @@ func apply_mission(res: Dictionary, mission_id: String, xp_mult: float = 1.0, cr
 
 
 static func _fmt(n: int) -> String:
-	if n >= 1000:
-		return "%d %03d" % [n / 1000, n % 1000]
-	return str(n)
+	return Lang.thousands(n)
 
 
 static func _line(lines: Array, label: String, v: float) -> void:

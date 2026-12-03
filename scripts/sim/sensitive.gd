@@ -4,6 +4,8 @@ extends RefCounted
 ## d'infection de la mission (Director, clé « boss » du fichier de mission). Le fichier est facultatif : sans lui, ou pour un secteur qui
 ## n'a aucun lieu dans sa zone de jeu, la partie se passe de lieux stratégiques.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const PATH := "res://data/sensitive.json"
 
 
@@ -13,7 +15,7 @@ static func load_cfg() -> Dictionary:
 	if f == null:
 		return {}
 	var j = JSON.parse_string(f.get_as_text())
-	return j if typeof(j) == TYPE_DICTIONARY else {}
+	return Lang.data("sensitive", j) if typeof(j) == TYPE_DICTIONARY else {}
 
 
 ## Lieux d'un secteur : [{id, kind, name, x, z, ...}] (x, z : centre de l'immeuble, repère local de la carte) ; vide si le secteur n'en a pas.

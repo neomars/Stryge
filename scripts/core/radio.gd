@@ -25,6 +25,8 @@ class Exchange:
 
 enum S { IDLE, LINE, GAP }
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const RATE := 8000
 const PTT_LEAD_S := 0.02
 const PTT_TAIL_S := 0.04
@@ -66,7 +68,7 @@ var trace := false                  # --audio-log : journal horodaté sur la sor
 func setup(p_ctx, host: Node, sfx: Dictionary) -> void:
 	ctx = p_ctx
 	_rng.randomize()
-	plan = _read_json("res://data/radio_script.json")
+	plan = Lang.data("radio_script", _read_json("res://data/radio_script.json"))
 	if plan.is_empty():
 		push_warning("Radio : data/radio_script.json introuvable, messages écrits seulement.")
 	else:
@@ -104,6 +106,8 @@ func _read_json(path: String) -> Dictionary:
 
 
 func _load_bank() -> void:
+	if not Lang.has_voices():
+		return                              # voix enregistrées en français seulement : ailleurs, la radio n'a que son texte
 	var meta := _read_json("res://audio/radio/voices.json")
 	if meta.is_empty() or not FileAccess.file_exists("res://audio/radio/voices.wav"):
 		return
@@ -228,7 +232,7 @@ func _atom(who: String, a: String, params: Dictionary) -> Array:
 				txt = str(sl["text"]).replace("{v}", str(val))
 		return ["%s|{%s}=%d" % [who, name, val], txt]
 	var parts := a.split("|")
-	return ["%s|%s" % [who, parts[0]], parts[1] if parts.size() > 1 else parts[0]]
+	return ["%s|%s" % [who, parts[0]], Lang.t(parts[1] if parts.size() > 1 else parts[0])]
 
 
 static func _join(parts: Array) -> String:

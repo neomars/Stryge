@@ -2,6 +2,8 @@ extends Control
 ## Surcouche : réticule, mesures, compteurs, journal radio, carte tactique, écrans de briefing et de fin.
 ## Dessinée au-dessus du post-traitement thermique, donc nette.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const MAP_PX := 210
 const C_MAIN := Color(0.93, 0.98, 1.0, 0.95)
 const C_DIM := Color(0.93, 0.98, 1.0, 0.6)
@@ -17,12 +19,12 @@ const C_RAZE := Color(1.0, 0.1, 0.07, 1.0)
 const C_RAZE_NOIR := Color(0.78, 0.0, 0.0, 1.0)
 ## Taille du texte (touche T, mémorisée dans le profil) : coefficient appliqué à toutes les polices et aux interlignes.
 const TEXT_SCALES := [1.0, 1.3, 1.6]
-const TEXT_NAMES := ["NORMAL", "GRAND", "TRÈS GRAND"]
+const TEXT_NAMES := ["NORMAL", "GRAND", "TRÈS GRAND"]       # i18n
 const TEXT_DEFAULT := 1
 ## Nom court de chaque priorité (flèche en bord d'écran, carte).
-const PRIO_SHORT := {"boss": "FOYER", "raze": "RASER", "door": "PORTE", "defend": "IMMEUBLE", "street": "RUE", "special": "SPÉCIAL", "objective": "OBJECTIF"}
+const PRIO_SHORT := {"boss": "FOYER", "raze": "RASER", "door": "PORTE", "defend": "IMMEUBLE", "street": "RUE", "special": "SPÉCIAL", "objective": "OBJECTIF"}   # i18n
 const LOSS_SHOW_S := 7.0
-const LOSS_TXT := {
+const LOSS_TXT := {      # i18n
 	"inside": ["dévorés dans un immeuble", "Les infectés sont à l'intérieur : ne rasez que si l'immeuble est perdu."],
 	"street": ["dévorés dans la rue", "Abattez les infectés près des civils qui fuient."],
 	"shot": ["tués par vos tirs", "Comptez les civils dans la zone avant de tirer."],
@@ -275,7 +277,7 @@ func set_text_size(level: int, announce: bool = true) -> void:
 		if announce:
 			ctx.profile.save()
 	if announce:
-		_notice = "TEXTE : %s" % str(TEXT_NAMES[text_level])
+		_notice = Lang.t("TEXTE : %s") % Lang.t(str(TEXT_NAMES[text_level]))
 		_notice_ms = Time.get_ticks_msec()
 
 
@@ -300,7 +302,7 @@ func report_overlaps() -> Array:
 			var b: Rect2 = _dbg_prev[j][0]
 			var x: Rect2 = a.intersection(b)
 			if x.size.x > 3.0 and x.size.y > 3.0 and x.get_area() > 40.0:
-				out.append("%s | %s (%d px²)" % [str(_dbg_prev[i][1]), str(_dbg_prev[j][1]), int(x.get_area())])
+				out.append(Lang.t("%s | %s (%d px²)") % [str(_dbg_prev[i][1]), str(_dbg_prev[j][1]), int(x.get_area())])
 	return out
 
 
@@ -403,9 +405,9 @@ func _draw() -> void:
 const NICE_STEPS: Array = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0]
 
 
-## Nombre à la française : virgule décimale.
+## Nombre avec la décimale de la langue (virgule, sauf en anglais).
 func _fr(x: float, d: int = 1) -> String:
-	return (("%." + str(d) + "f") % x).replace(".", ",")
+	return Lang.dec(("%." + str(d) + "f") % x)
 
 
 ## Trait cerclé : lisible sur fond clair comme sur fond sombre.
@@ -582,8 +584,8 @@ func _draw_reticle_body(sz: Vector2) -> void:
 	var xr := c.x + ox
 	var xl := c.x - ox
 	var cal := int(w.get("caliber_mm", 0))
-	_rtxt(Vector2(xr, c.y - _s(40.0)), "%d MM" % cal, 28, ink_main)
-	_rtxt(Vector2(xr, c.y - _s(16.0)), "%s · %s C/MIN" % [str(w.get("label", w["short"])), _thousands(int(w["rpm"]))], 13, ink_dim)
+	_rtxt(Vector2(xr, c.y - _s(40.0)), Lang.t("%d MM") % cal, 28, ink_main)
+	_rtxt(Vector2(xr, c.y - _s(16.0)), Lang.t("%s · %s C/MIN") % [str(w.get("label", w["short"])), _thousands(int(w["rpm"]))], 13, ink_dim)
 
 	var by := c.y + _s(50.0)
 	# télémètre laser : le point clignote à chaque mesure
@@ -591,44 +593,44 @@ func _draw_reticle_body(sz: Vector2) -> void:
 	var lc := Color(ink_warn.r, ink_warn.g, ink_warn.b, blink)
 	draw_circle(Vector2(xr + _s(5.0), by - _s(5.0)), _s(4.5), Color(ink_outline.r, ink_outline.g, ink_outline.b, 0.6))
 	draw_circle(Vector2(xr + _s(5.0), by - _s(5.0)), _s(3.4), lc)
-	_rtxt(Vector2(xr + _s(17.0), by), "TÉLÉMÈTRE LASER", 12, ink_dim)
+	_rtxt(Vector2(xr + _s(17.0), by), Lang.t("TÉLÉMÈTRE LASER"), 12, ink_dim)
 	by += _s(32.0)
 	_rtxt(Vector2(xr, by), "%s M" % _thousands(int(round(rng_m))), 26, ink_main)
 	by += _s(21.0)
-	_rtxt(Vector2(xr, by), "VOL %s S · SITE %d°" % [_fr(float(w["flight_time_s"])), int(round(game.aim_site))], 13, ink_dim)
+	_rtxt(Vector2(xr, by), Lang.t("VOL %s S · SITE %d°") % [_fr(float(w["flight_time_s"])), int(round(game.aim_site))], 13, ink_dim)
 	by += _s(19.0)
-	_rtxt(Vector2(xr, by), "DISP. ±%s M" % _fr(disp_m), 13, ink_dim)
+	_rtxt(Vector2(xr, by), Lang.t("DISP. ±%s M") % _fr(disp_m), 13, ink_dim)
 	by += _s(31.0)
 	var pr = ctx.predictor
 	if pr != null and pr.level() >= 2 and game.aim_b < 0:
-		_rtxt(Vector2(xr, by), "IMPACT ~%d INFECTÉS" % pr.n_hit, 13, ink_warn if pr.n_hit > 0 else ink_dim)
+		_rtxt(Vector2(xr, by), Lang.t("IMPACT ~%d INFECTÉS") % pr.n_hit, 13, ink_warn if pr.n_hit > 0 else ink_dim)
 		by += _s(19.0)
 		if pr.level() >= 3:
 			if pr.n_civ == 0:
-				_rtxt(Vector2(xr, by), "AUCUN CIVIL EXPOSÉ", 13, ink_dim)
+				_rtxt(Vector2(xr, by), Lang.t("AUCUN CIVIL EXPOSÉ"), 13, ink_dim)
 			elif fmod(ctx.time, 0.8) < 0.5:
-				_rtxt(Vector2(xr, by), "~%d CIVILS EXPOSÉS" % pr.n_civ, 13, ink_warn)
+				_rtxt(Vector2(xr, by), Lang.t("~%d CIVILS EXPOSÉS") % pr.n_civ, 13, ink_warn)
 
 	# munitions : juste à gauche, au-dessus de la bande des graduations
 	var lw := _s(250.0)
 	var ay := c.y - _s(41.0)
-	_txt(Vector2(xl - lw, ay), "MUN %s" % _thousands(int(amount)), 22,
+	_txt(Vector2(xl - lw, ay), Lang.t("MUN %s") % _thousands(int(amount)), 22,
 			ink_warn if amount < 1.0 or amount / amax < 0.15 else ink_main, HORIZONTAL_ALIGNMENT_RIGHT, lw)
 	var gw := _s(150.0)
 	var gx := xl - gw
 	var gy := ay + _s(9.0)
 	draw_rect(Rect2(gx, gy, gw, _s(5.0)), ink_dim, false, 1.0)
 	draw_rect(Rect2(gx, gy, gw * clampf(amount / amax, 0.0, 1.0), _s(5.0)), ink_main)
-	var st := "PRÊT"
+	var st := Lang.t("PRÊT")
 	var st_col := ink_good
 	if amount < 1.0:
-		st = "MUNITIONS ÉPUISÉES"
+		st = Lang.t("MUNITIONS ÉPUISÉES")
 		st_col = ink_warn
 	elif reloading:
-		st = "RECHARGE"
+		st = Lang.t("RECHARGE")
 		st_col = ink_warn
 	elif ctx.arms.trigger:
-		st = "TIR"
+		st = Lang.t("TIR")
 		st_col = ink_main
 	_txt(Vector2(xl - lw, c.y - _s(14.0)), st, 14, st_col, HORIZONTAL_ALIGNMENT_RIGHT, lw)
 
@@ -639,24 +641,24 @@ func _draw_reticle_body(sz: Vector2) -> void:
 	var warn_civ := false
 	if b >= 0 and ctx.lock != null and ctx.lock.aim_guided(b, splash):
 		# le tir serait guidé jusqu'à un infecté caché : le toit visé n'est pas touché, on n'affiche donc ni l'immeuble ni le conseil « raser »
-		lines.append(["TIR GUIDÉ", 15, ink_raze])
-		lines.append(["INFECTÉ VERROUILLÉ", 13, ink_dim])
+		lines.append([Lang.t("TIR GUIDÉ"), 15, ink_raze])
+		lines.append([Lang.t("INFECTÉ VERROUILLÉ"), 13, ink_dim])
 	elif b >= 0 and ctx.buildings.status[b] == ctx.buildings.ST_OK:
-		lines.append(["IMMEUBLE  H %d M" % int(round(ctx.city.b_h[b])), 15, ink_main])
-		lines.append(["HABITANTS %d" % ctx.buildings.occ[b], 15, ink_good])
+		lines.append([Lang.t("IMMEUBLE  H %d M") % int(round(ctx.city.b_h[b])), 15, ink_main])
+		lines.append([Lang.t("HABITANTS %d") % ctx.buildings.occ[b], 15, ink_good])
 		var zi: int = ctx.buildings.zin[b]
 		if zi > 0:
-			lines.append(["INFESTÉ  %d" % zi, 15, ink_warn])
+			lines.append([Lang.t("INFESTÉ  %d") % zi, 15, ink_warn])
 		else:
-			lines.append(["SANS INFECTÉ", 13, ink_dim])
+			lines.append([Lang.t("SANS INFECTÉ"), 13, ink_dim])
 		_draw_verdict(xr, by, b)
 	elif b >= 0:
-		lines.append(["RUINES", 15, ink_dim])
+		lines.append([Lang.t("RUINES"), 15, ink_dim])
 	else:
 		var cnt := _zone_counts(game.aim_pos, splash)
-		lines.append(["ZONE  Ø %s M" % _fr(splash * 2.0, 0 if splash >= 5.0 else 1), 15, ink_main])
-		lines.append(["INFECTÉS %d" % cnt.x, 15, ink_warn if cnt.x > 0 else ink_dim])
-		lines.append(["CIVILS %d" % cnt.y, 15, ink_good if cnt.y > 0 else ink_dim])
+		lines.append([Lang.t("ZONE  Ø %s M") % _fr(splash * 2.0, 0 if splash >= 5.0 else 1), 15, ink_main])
+		lines.append([Lang.t("INFECTÉS %d") % cnt.x, 15, ink_warn if cnt.x > 0 else ink_dim])
+		lines.append([Lang.t("CIVILS %d") % cnt.y, 15, ink_good if cnt.y > 0 else ink_dim])
 		warn_civ = cnt.y > 0 and fmod(ctx.time, 0.8) < 0.5
 	var zy := ay - _s(32.0)
 	var tx0 := c.x - 350.0                          # étendue horizontale des panneaux du haut
@@ -669,7 +671,7 @@ func _draw_reticle_body(sz: Vector2) -> void:
 			_txt(Vector2(xl - lw, zy), ls, lf, lines[i][2], HORIZONTAL_ALIGNMENT_RIGHT, lw)
 		zy -= _s(21.0)
 	if warn_civ and not (_cy > 0.0 and zy - float(_fs(13.0)) < _cy + 4.0):
-		_txt(Vector2(xl - lw, zy), "CIVILS DANS LA ZONE", 13, ink_warn, HORIZONTAL_ALIGNMENT_RIGHT, lw)
+		_txt(Vector2(xl - lw, zy), Lang.t("CIVILS DANS LA ZONE"), 13, ink_warn, HORIZONTAL_ALIGNMENT_RIGHT, lw)
 
 
 ## Impacts d'obus lourds en vol : losange au point de chute, rayon d'effet et temps restant.
@@ -733,11 +735,11 @@ func _draw_sensors(sz: Vector2) -> void:
 			var k := 6.0
 			_ln(sp + Vector2(-k, 0), sp + Vector2(k, 0), col, 1.6)
 			_ln(sp + Vector2(0, -k), sp + Vector2(0, k), col, 1.6)
-			_txt(sp + Vector2(-_s(70.0), -r - _s(10.0)), "GRAPPE %d" % pr.n_follow, 12, col, HORIZONTAL_ALIGNMENT_CENTER, _s(140.0))
-			var low := "ANTICIP. +%d M" % int(round(pr.lead_m())) if pr.lead_m() >= 0.8 else "À L'ARRÊT"
+			_txt(sp + Vector2(-_s(70.0), -r - _s(10.0)), Lang.t("GRAPPE %d") % pr.n_follow, 12, col, HORIZONTAL_ALIGNMENT_CENTER, _s(140.0))
+			var low := Lang.t("ANTICIP. +%d M") % int(round(pr.lead_m())) if pr.lead_m() >= 0.8 else Lang.t("À L'ARRÊT")
 			_txt(sp + Vector2(-_s(70.0), r + _s(18.0)), low, 12, col, HORIZONTAL_ALIGNMENT_CENTER, _s(140.0))
 		else:
-			_edge_pointer(sz, sp, behind, "GRAPPE  %s M" % _thousands(int(round(gs.aim.distance_to(mk) / 10.0)) * 10), ink_siege)
+			_edge_pointer(sz, sp, behind, Lang.t("GRAPPE  %s M") % _thousands(int(round(gs.aim.distance_to(mk) / 10.0)) * 10), ink_siege)
 	var des = ctx.designator
 	if des != null and des.level() > 0:
 		if des.active and des.target != null:
@@ -751,11 +753,11 @@ func _draw_sensors(sz: Vector2) -> void:
 						var corner := sp2 + Vector2(sx * rr, sy * rr)
 						_ln(corner, corner - Vector2(sx * k2, 0.0), ink_good, 1.8)
 						_ln(corner, corner - Vector2(0.0, sy * k2), ink_good, 1.8)
-				_txt(sp2 + Vector2(rr + _s(6.0), -rr - _s(2.0)), "VERROU LASER", 12, ink_good)
+				_txt(sp2 + Vector2(rr + _s(6.0), -rr - _s(2.0)), Lang.t("VERROU LASER"), 12, ink_good)
 		var age: float = ctx.time - des.fail_t
 		if age >= 0.0 and age < 1.4:
 			var fa := clampf((1.4 - age) / 0.5, 0.0, 1.0)
-			_txt(c + Vector2(-_s(100.0), _s(120.0)), "AUCUNE CIBLE À %d M" % int(des.radius()), 14, Color(ink_warn.r, ink_warn.g, ink_warn.b, fa), HORIZONTAL_ALIGNMENT_CENTER, _s(200.0))
+			_txt(c + Vector2(-_s(100.0), _s(120.0)), Lang.t("AUCUNE CIBLE À %d M") % int(des.radius()), 14, Color(ink_warn.r, ink_warn.g, ink_warn.b, fa), HORIZONTAL_ALIGNMENT_CENTER, _s(200.0))
 
 
 ## Étiquettes des flèches de bord déjà posées dans cette image : les suivantes sont décalées pour ne pas les recouvrir.
@@ -957,7 +959,7 @@ func _draw_markers(sz: Vector2) -> void:
 		var d_m := int(round(aim.distance_to(Vector2(city.b_cx[off_b], city.b_cz[off_b])) / 10.0)) * 10
 		var ln0 := _marker_lines(off_b, off_adv)
 		var more := "  (+%d)" % (pointers - 1) if pointers > 1 else ""
-		_edge_pointer(sz, off_sp, off_behind, "%s · %d HAB. · %s M%s" % [ln0[0], bs.occ[off_b], _thousands(d_m), more], off_col)
+		_edge_pointer(sz, off_sp, off_behind, Lang.t("%s · %d HAB. · %s M%s") % [ln0[0], bs.occ[off_b], _thousands(d_m), more], off_col)
 	_draw_boss_marker(sz)
 	_draw_priority_marks(sz)
 	_draw_metro_marks(sz)
@@ -981,7 +983,7 @@ func _draw_boss_marker(sz: Vector2) -> void:
 	if not _on_screen(sp, sz, 10.0):
 		return
 	var nm: String = d.boss_name
-	var l1 := "FOYER" if nm == "" else "FOYER · %s" % nm.to_upper()
+	var l1 := Lang.t("FOYER") if nm == "" else Lang.t("FOYER · %s") % nm.to_upper()
 	var f1 := 18.0
 	var w1 := _w(l1, f1)
 	var y1 := sp.y - _s(22.0)
@@ -1096,13 +1098,13 @@ func _marker_lines(b: int, adv: String) -> Array:
 	var o: int = bs.occ[b]
 	match adv:
 		"raze":
-			return ["RASER", "INFESTÉ ×%d · %d HAB." % [inf, o]]
+			return [Lang.t("RASER"), Lang.t("INFESTÉ ×%d · %d HAB.") % [inf, o]]
 		"defend":
-			return ["INFESTÉ ×%d" % inf, "%d HAB. · NE PAS RASER" % o]
+			return [Lang.t("INFESTÉ ×%d") % inf, Lang.t("%d HAB. · NE PAS RASER") % o]
 		"siege":
-			return ["PORTE ATTAQUÉE %d %%" % int(round(100.0 * clampf(bs.siege[b] / bs.door_hp[b], 0.0, 1.0))), "%d HAB. · TIREZ À LA PORTE" % o]
+			return [Lang.t("PORTE ATTAQUÉE %d %%") % int(round(100.0 * clampf(bs.siege[b] / bs.door_hp[b], 0.0, 1.0))), Lang.t("%d HAB. · TIREZ À LA PORTE") % o]
 		"open":
-			return ["PORTE FORCÉE", "%d HAB." % o]
+			return [Lang.t("PORTE FORCÉE"), Lang.t("%d HAB.") % o]
 	return ["", ""]
 
 
@@ -1110,32 +1112,32 @@ func _draw_verdict(x: float, y: float, b: int) -> void:
 	var bs = ctx.buildings
 	var adv: String = bs.advice(b)
 	var o: int = bs.occ[b]
-	var head := "RASER : NON"
-	var why := "AUCUNE MENACE"
+	var head := Lang.t("RASER : NON")
+	var why := Lang.t("AUCUNE MENACE")
 	var col := ink_dim
 	match adv:
 		"raze":
-			head = "RASER : OUI"
-			why = "IMMEUBLE PERDU"
+			head = Lang.t("RASER : OUI")
+			why = Lang.t("IMMEUBLE PERDU")
 			col = ink_raze
 			col.a = 0.6 + 0.4 * (0.5 + 0.5 * sin(ctx.time * 8.0))
 		"defend":
-			why = "TENEZ LA RUE"
+			why = Lang.t("TENEZ LA RUE")
 			col = ink_main
 		"siege":
-			why = "TIREZ À LA PORTE"
+			why = Lang.t("TIREZ À LA PORTE")
 			col = ink_siege
 		"open":
-			why = "SURVEILLEZ"
+			why = Lang.t("SURVEILLEZ")
 			col = ink_siege
 		"empty":
-			why = "PLUS D'HABITANTS"
+			why = Lang.t("PLUS D'HABITANTS")
 	_rtxt(Vector2(x, y), head, 21.0 if adv == "raze" else 18.0, col)
 	_rtxt(Vector2(x, y + _s(21.0)), why, 14, col)
 	if o > 0 and ctx.arms.current > 0:
 		# le prix d'un obus qui détruit l'immeuble : un civil dévoré (−40) si l'immeuble est perdu, une bavure (−150) sinon
-		var price := _prices("−{e} POINTS CHACUN" if adv == "raze" else "−{c} POINTS CHACUN")
-		_rtxt(Vector2(x, y + _s(40.0)), "LE RASER TUE %d CIVIL%s" % [o, "S" if o > 1 else ""], 13, ink_dim)
+		var price := _prices(Lang.t("−{e} POINTS CHACUN") if adv == "raze" else Lang.t("−{c} POINTS CHACUN"))
+		_rtxt(Vector2(x, y + _s(40.0)), Lang.n("LE RASER TUE %d CIVIL", "LE RASER TUE %d CIVILS", o) % o, 13, ink_dim)
 		_rtxt(Vector2(x, y + _s(58.0)), price, 13, ink_dim)
 
 
@@ -1190,23 +1192,23 @@ func _draw_priority_body(sz: Vector2) -> void:
 	var pr: Dictionary = ctx.director.urgent()
 	var kind := str(pr.get("kind", "none"))
 	if kind == "none":
-		_txt(Vector2(0.0, y0 + _s(12.0)), "AUCUNE URGENCE", 14, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_txt(Vector2(0.0, y0 + _s(12.0)), Lang.t("AUCUNE URGENCE"), 14, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 		_cy = y0 + _s(28.0)
 		return
 	var col := _prio_col(kind)
 	var lvl := int(pr["level"])
-	var tag := "URGENT" if lvl >= 3 else ("PRIORITÉ" if lvl == 2 else "OBJECTIF")
+	var tag := Lang.t("URGENT") if lvl >= 3 else (Lang.t("PRIORITÉ") if lvl == 2 else Lang.t("OBJECTIF"))
 	var aim: Vector2 = ctx.gunship.aim
 	var tgt: Vector2 = ctx.director.prio.aim_point(pr)
 	var where: String
 	if aim.distance_to(tgt) <= float(pr["radius"]):
-		where = "VISEUR DANS LA ZONE · TIREZ"
+		where = Lang.t("VISEUR DANS LA ZONE · TIREZ")
 	else:
 		where = "%s · %s M" % [ctx.director.compass_fr(aim, pr["pos"]).to_upper(), _thousands(int(round(aim.distance_to(pr["pos"]) / 10.0)) * 10)]
 	var wi := int(pr["weapon"])
 	if wi >= 0 and wi < ctx.weapons.size():
 		var wn := str(ctx.weapons[wi]["short"])
-		where += ("  ·  %s" % wn) if ctx.arms.current == wi else ("  ·  %s (TOUCHE %d)" % [wn, wi + 1])
+		where += ("  ·  %s" % wn) if ctx.arms.current == wi else (Lang.t("  ·  %s (TOUCHE %d)") % [wn, wi + 1])
 	var head := "%s · %s" % [tag, str(pr["title"])]
 	var hint := str(pr["hint"])
 	var maxw := minf(sz.x * 0.5, 660.0)
@@ -1277,7 +1279,7 @@ func _draw_priority_marks(sz: Vector2) -> void:
 		_txt(sp + Vector2(-_s(90.0), r + _s(24.0)), str(pr["title"]), 15, col, HORIZONTAL_ALIGNMENT_CENTER, _s(180.0))
 	else:
 		var d_m := int(round(ctx.gunship.aim.distance_to(p) / 10.0)) * 10
-		_edge_pointer(sz, sp, behind, "%s · %s M" % [str(PRIO_SHORT.get(kind, "")), _thousands(d_m)], col, true)
+		_edge_pointer(sz, sp, behind, Lang.t("%s · %s M") % [Lang.t(str(PRIO_SHORT.get(kind, ""))), _thousands(d_m)], col, true)
 
 
 ## Texte centré sur cx, coupé en lignes de maxw pixels au plus ; `y` est la ligne de base de la première. Retourne l'ordonnée sous la dernière.
@@ -1324,7 +1326,8 @@ func _draw_losses_body(sz: Vector2) -> void:
 		if age > LOSS_SHOW_S or age < 0.0:
 			break
 		var a := clampf(minf(age / 0.15, (LOSS_SHOW_S - age) / 1.5), 0.0, 1.0)
-		var txt: Array = LOSS_TXT[str(e["cause"]) + ("_ok" if bool(e.get("ok", false)) else "")]
+		var txt_fr: Array = LOSS_TXT[str(e["cause"]) + ("_ok" if bool(e.get("ok", false)) else "")]
+		var txt: Array = [Lang.t(str(txt_fr[0])), Lang.t(str(txt_fr[1]))]
 		var wt: int = int(e.get("w", 1))
 		var n: int = int(e["n"]) * wt                                # perdus dans un lieu stratégique : ils comptent double
 		var pos: Vector2 = e["pos"]
@@ -1347,11 +1350,11 @@ func _draw_losses_body(sz: Vector2) -> void:
 			elif shown < 1:
 				_edge_pointer(sz, sp, behind, "−%d · %s" % [n, str(txt[0]).to_upper()], col)
 		if shown == 0:
-			var head := "%d CIVIL%s PERDU%s" % [n, "S" if n > 1 else "", "S" if n > 1 else ""]
+			var head := Lang.n("%d CIVIL PERDU", "%d CIVILS PERDUS", n) % n
 			_txt(Vector2(0.0, y + _s(24.0)), head, 22, col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 			var c2 := ink_main
 			c2.a *= a
-			var l2 := _cap(str(txt[0])) + where + ((" · LIEU STRATÉGIQUE ×%d" % wt) if wt > 1 else "")
+			var l2 := _cap(str(txt[0])) + where + ((Lang.t(" · LIEU STRATÉGIQUE ×%d") % wt) if wt > 1 else "")
 			_txt(Vector2(0.0, y + _s(48.0)), l2, _fit(l2, 15.0, maxw, 11.0), c2, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 			var c3 := ink_dim
 			c3.a *= a
@@ -1361,7 +1364,7 @@ func _draw_losses_body(sz: Vector2) -> void:
 		else:
 			var c4 := ink_dim
 			c4.a *= a
-			var l4 := "avant : %s (%d)%s" % [str(txt[0]), n, where]
+			var l4 := Lang.t("avant : %s (%d)%s") % [str(txt[0]), n, where]
 			if y + _s(22.0) <= _top_limit:                 # pas de place avant les textes du réticule : l'événement plus ancien reste sur la vue (anneau)
 				_txt(Vector2(0.0, y + _s(16.0)), l4, _fit(l4, 13.0, maxw, 10.0), c4, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 				y += _s(21.0)
@@ -1404,13 +1407,13 @@ func _draw_metro_marks(sz: Vector2) -> void:
 			continue
 		draw_arc(sp, 11.0, 0.0, TAU, 20, col, 1.6)
 		var fpx := float(_fs(11.0))
-		var tw := _w("MÉTRO", 11.0)
+		var tw := _w(Lang.t("MÉTRO"), 11.0)
 		var r0 := Rect2(sp.x - tw * 0.5 - 2.0, sp.y + _s(28.0) - fpx * 0.8, tw + 4.0, fpx * 1.05)
 		var rl := _place_label(r0, sz, false)            # près de la bouche, mais hors des textes du HUD et des autres étiquettes
 		if rl.size != Vector2.ZERO:
 			var lw := maxf(_s(60.0), tw + 12.0)
 			_ptr_rects.append(rl)
-			_txt(Vector2(rl.position.x + rl.size.x * 0.5 - lw * 0.5, rl.position.y + fpx * 0.8), "MÉTRO", 11, col, HORIZONTAL_ALIGNMENT_CENTER, lw)
+			_txt(Vector2(rl.position.x + rl.size.x * 0.5 - lw * 0.5, rl.position.y + fpx * 0.8), Lang.t("MÉTRO"), 11, col, HORIZONTAL_ALIGNMENT_CENTER, lw)
 
 
 # ---------------------------------------------------------------- appuis et infectés spéciaux
@@ -1437,7 +1440,7 @@ func _draw_support_marks(sz: Vector2) -> void:
 		var lp := Vector3(p.x, 0.0, p.y)
 		var behind := cam.is_position_behind(lp)
 		var sp := cam.unproject_position(lp)
-		var label := "BARRAGE  %d s" % int(ceil(float(m["left"])))
+		var label := Lang.t("BARRAGE  %d s") % int(ceil(float(m["left"])))
 		if not behind and _on_screen(sp, sz):
 			var r := clampf(_ground_px(lp, float(m["r"]), sz), 8.0, 900.0)
 			var a := 0.55 + 0.35 * sin(ctx.time * 9.0)
@@ -1449,7 +1452,7 @@ func _draw_support_marks(sz: Vector2) -> void:
 	if cr.decoy_left > 0.0:
 		var dp := Vector3(cr.decoy_pos.x, 2.0, cr.decoy_pos.y)
 		var dsp := cam.unproject_position(dp)
-		var dlabel := "LEURRE  %d s" % int(ceil(cr.decoy_left))
+		var dlabel := Lang.t("LEURRE  %d s") % int(ceil(cr.decoy_left))
 		if not cam.is_position_behind(dp) and _on_screen(dsp, sz):
 			var rr := 12.0 + 4.0 * sin(ctx.time * 6.0)
 			draw_arc(dsp, rr, 0.0, TAU, 24, ink_siege, 1.6)
@@ -1549,17 +1552,17 @@ func _draw_supports(sz: Vector2) -> void:
 		var f := 1.0
 		match st:
 			"ready":
-				line2 = "PRÊT  ×%d" % int(sup.charges[id])
+				line2 = Lang.t("PRÊT  ×%d") % int(sup.charges[id])
 				col = ink_good
 			"cool":
 				line2 = "%d s  ×%d" % [int(ceil(float(sup.cool[id]))), int(sup.charges[id])]
 				col = ink_dim
 				f = 1.0 - float(sup.cool[id]) / maxf(float(sup.params(id).get("cooldown_s", 60.0)), 1.0)
 			"active":
-				line2 = "EN COURS %d s" % int(ceil(sup.active_left(id)))
+				line2 = Lang.t("EN COURS %d s") % int(ceil(sup.active_left(id)))
 				col = ink_siege
 			"empty":
-				line2 = "ÉPUISÉ"
+				line2 = Lang.t("ÉPUISÉ")
 				col = ink_warn
 		var t1 := "%d  %s" % [int(d["key"]), str(d["short"])]
 		_txt(Vector2(x + _s(6.0), y + _s(19.0)), t1, _fit(t1, 14.0, w - _s(10.0), 10.0), ink_main if st != "empty" else ink_dim)
@@ -1585,7 +1588,7 @@ func _result_icon(c: Vector2, ok: bool, col: Color) -> void:
 		draw_line(c + Vector2(4.5, -4.5), c + Vector2(-4.5, 4.5), col, 2.0)
 
 
-const OBJ_TAG := {"hold": "IMMEUBLE", "evac": "ÉVACUATION", "intercept": "GROUPE"}
+const OBJ_TAG := {"hold": "IMMEUBLE", "evac": "ÉVACUATION", "intercept": "GROUPE"}       # i18n
 
 
 ## Repères des objectifs : losange et cercle sur la cible, ou flèche au bord de l'écran quand elle est hors champ.
@@ -1604,7 +1607,7 @@ func _draw_objective_markers(sz: Vector2) -> void:
 		var behind := cam.is_position_behind(wp)
 		var sp := cam.unproject_position(wp)
 		var d_m: float = gs.aim.distance_to(p)
-		var tag: String = OBJ_TAG.get(m["type"], "OBJECTIF")
+		var tag: String = Lang.t(str(OBJ_TAG.get(m["type"], "OBJECTIF")))
 		var label := "%s  %s M" % [tag, _thousands(int(round(d_m / 10.0)) * 10)]
 		if not behind and sp.x > 28.0 and sp.y > 28.0 and sp.x < sz.x - 28.0 and sp.y < sz.y - 28.0:
 			_diamond(sp, 13.0, ink_siege, 2.0)
@@ -1627,7 +1630,7 @@ func _draw_objectives(sz: Vector2) -> void:
 	var x := 24.0
 	var pw := minf(_s(236.0), 340.0)                      # au texte très grand le panneau reste en deçà du bloc munitions du viseur
 	var y := _status_bottom + _s(18.0)
-	_txt(Vector2(x, y), "OBJECTIFS", 12, ink_dim)
+	_txt(Vector2(x, y), Lang.t("OBJECTIFS"), 12, ink_dim)
 	y += _s(24.0)
 	var n := 0
 	for it in items:
@@ -1681,7 +1684,7 @@ func _draw_drone_status_body(sz: Vector2) -> void:
 	if sup == null or sup.drone_left <= 0.0:
 		return
 	var cs: Array = sup.drone_contacts(160)
-	_txt(Vector2(0.0, _cy + _s(14.0)), "DRONE  %d s  ·  %d INFECTÉS CERNÉS" % [int(ceil(sup.drone_left)), cs.size()], 13, ink_good,
+	_txt(Vector2(0.0, _cy + _s(14.0)), Lang.t("DRONE  %d s  ·  %d INFECTÉS CERNÉS") % [int(ceil(sup.drone_left)), cs.size()], 13, ink_good,
 			HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	_cy += _s(24.0)
 
@@ -1699,7 +1702,7 @@ func _draw_notice(sz: Vector2) -> void:
 	var dim := ink_dim
 	dim.a *= a
 	_txt(Vector2(0.0, sz.y * 0.27), _notice, 26, col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	_txt(Vector2(0.0, sz.y * 0.27 + _s(28.0)), "T : changer la taille du texte", 14, dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	_txt(Vector2(0.0, sz.y * 0.27 + _s(28.0)), Lang.t("T : changer la taille du texte"), 14, dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	ink_outline = save
 
 
@@ -1743,7 +1746,7 @@ func _draw_toasts_body(sz: Vector2) -> void:
 		var l2 := str(t["sub"]).to_upper()
 		_txt(Vector2(0, y + _s(48.0)), l2, _fit(l2, 26.0, maxw, 14.0), col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 		if int(t["pts"]) > 0:
-			_txt(Vector2(0, y + _s(72.0)), "+%s POINTS" % _thousands(int(t["pts"])), 15, col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+			_txt(Vector2(0, y + _s(72.0)), Lang.t("+%s POINTS") % _thousands(int(t["pts"])), 15, col, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 		ink_outline = save
 		shown += 1
 
@@ -1756,13 +1759,13 @@ func _draw_status(sz: Vector2) -> void:
 	var foot: float = 2.0 * game.aim_range * tan(deg_to_rad(gs.fov) * 0.5) * sz.x / maxf(sz.y, 1.0)
 	var st := _s(23.0)
 	y += _s(28.0)
-	_txt(Vector2(24, y), "CHAMP %s°  ·  %s M" % [_fr(gs.fov), _thousands(int(round(foot)))], 15, ink_dim)
+	_txt(Vector2(24, y), Lang.t("CHAMP %s°  ·  %s M") % [_fr(gs.fov), _thousands(int(round(foot)))], 15, ink_dim)
 	y += st
-	_txt(Vector2(24, y), "DIST %s M" % _thousands(int(round(game.aim_range))), 15, ink_dim)
+	_txt(Vector2(24, y), Lang.t("DIST %s M") % _thousands(int(round(game.aim_range))), 15, ink_dim)
 	y += st
-	_txt(Vector2(24, y), "AZ %03d°   SITE %d°" % [int(round(game.aim_bearing)), int(round(game.aim_site))], 15, ink_dim)
+	_txt(Vector2(24, y), Lang.t("AZ %03d°   SITE %d°") % [int(round(game.aim_bearing)), int(round(game.aim_site))], 15, ink_dim)
 	y += st
-	_txt(Vector2(24, y), "BLANC CHAUD" if game.white_hot else "NOIR CHAUD", 15, ink_dim)
+	_txt(Vector2(24, y), Lang.t("BLANC CHAUD") if game.white_hot else Lang.t("NOIR CHAUD"), 15, ink_dim)
 	y += st
 	if not ctx.city.places.is_empty():
 		var place: String = ctx.city.place_at(gs.aim.x, gs.aim.y)
@@ -1779,13 +1782,13 @@ func _draw_status(sz: Vector2) -> void:
 	var pr = ctx.predictor
 	if pr != null and pr.level() > 0:
 		var on: bool = pr.shown
-		_txt(Vector2(24, y), "PRÉDICTEUR N%d  %s" % [pr.level(), ("GRAPPE %d" % pr.n_follow) if on else "AUCUN INFECTÉ"], 13,
+		_txt(Vector2(24, y), Lang.t("PRÉDICTEUR N%d  %s") % [pr.level(), (Lang.t("GRAPPE %d") % pr.n_follow) if on else Lang.t("AUCUN INFECTÉ")], 13,
 				ink_main if on else ink_dim)
 		y += _s(21.0)
 	var des = ctx.designator
 	if des != null and des.level() > 0:
 		var lk: bool = des.active
-		_txt(Vector2(24, y), "LASER N%d  %s" % [des.level(), "VERROUILLÉ" if lk else "LIBRE · CLIC DROIT"], 13, ink_good if lk else ink_dim)
+		_txt(Vector2(24, y), Lang.t("LASER N%d  %s") % [des.level(), Lang.t("VERROUILLÉ") if lk else Lang.t("LIBRE · CLIC DROIT")], 13, ink_good if lk else ink_dim)
 		y += _s(21.0)
 	_status_bottom = y
 
@@ -1802,20 +1805,20 @@ func _draw_counters(sz: Vector2) -> void:
 	y += _s(30.0)
 	_txt(Vector2(x, y), "%02d:%02d" % [tl / 60, tl % 60], 22, ink_main, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	if d.endless:
-		_txt(Vector2(x, y), "VAGUE %d" % maxi(d.wave_n, 1), 18, ink_siege, HORIZONTAL_ALIGNMENT_LEFT, rc)
+		_txt(Vector2(x, y), Lang.t("VAGUE %d") % maxi(d.wave_n, 1), 18, ink_siege, HORIZONTAL_ALIGNMENT_LEFT, rc)
 	var mt := _mutator_tag()
 	if mt != "":
 		_txt(Vector2(0.0, _s(26.0)), mt, 13, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	var lost_col := ink_warn if d.lost * 5 >= d.max_lost * 4 else ink_main
 	y += _s(28.0)
-	_txt(Vector2(x, y), "PERTES %d / %d" % [d.lost, d.max_lost], 18, lost_col, HORIZONTAL_ALIGNMENT_RIGHT, rc)
+	_txt(Vector2(x, y), Lang.t("PERTES %d / %d") % [d.lost, d.max_lost], 18, lost_col, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	y += _s(21.0)
 	var bk := _loss_breakdown(d)
 	_txt_r(x + rc, y, bk, _fit(bk, 12.0, rc, 9.0), ink_dim)
 	y += _s(25.0)
-	_txt(Vector2(x, y), "SAUVÉS %d" % d.saved, 16, ink_good, HORIZONTAL_ALIGNMENT_RIGHT, rc)
+	_txt(Vector2(x, y), Lang.t("SAUVÉS %d") % d.saved, 16, ink_good, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	y += _s(21.0)
-	_txt(Vector2(x, y), "INFECTÉS NEUTRALISÉS %d" % d.kills, 14, ink_dim, HORIZONTAL_ALIGNMENT_RIGHT, rc)
+	_txt(Vector2(x, y), Lang.t("INFECTÉS NEUTRALISÉS %d") % d.kills, 14, ink_dim, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	y += _s(36.0)
 	_draw_score(x, y, rc)
 
@@ -1823,11 +1826,11 @@ func _draw_counters(sz: Vector2) -> void:
 ## Origine des pertes comptées dans PERTES (leur somme est le chiffre affiché) : « IMM. 5 · RUE 2 · TIRS 1 · RASÉS 2 ».
 func _loss_breakdown(d) -> String:
 	var parts: Array = []
-	for pr in [["inside", "IMM."], ["street", "RUE"], ["shot", "TIRS"], ["razed", "RASÉS"]]:
+	for pr in [["inside", Lang.t("IMM.")], ["street", Lang.t("RUE")], ["shot", Lang.t("TIRS")], ["razed", Lang.t("RASÉS")]]:
 		var v: int = d.lost_by[pr[0]]
 		if v > 0:
 			parts.append("%s %d" % [pr[1], v])
-	return " · ".join(parts) if not parts.is_empty() else "AUCUNE PERTE"
+	return " · ".join(parts) if not parts.is_empty() else Lang.t("AUCUNE PERTE")
 
 
 ## « LES HALLES · CAUCHEMAR » : secteur et difficulté de la partie ("" dans les essais sans campagne).
@@ -1837,9 +1840,9 @@ func _sector_tag() -> String:
 		return ""
 	var head := "%s · %s" % [str(sc["name"]).to_upper(), str(ctx.difficulty().get("name", "")).to_upper()]
 	if ctx.mode == "endless":
-		head = "NUIT BLANCHE · " + head
+		head = Lang.t("NUIT BLANCHE · %s") % head
 	elif ctx.mode == "daily":
-		head = "DÉFI DU JOUR · " + head
+		head = Lang.t("DÉFI DU JOUR · %s") % head
 	return head
 
 
@@ -1921,7 +1924,7 @@ func _draw_map(sz: Vector2) -> void:
 	# panne radio : la station ne transmet plus la situation, la carte ne montre que le terrain et la nacelle
 	var blind: bool = ctx.has_mutator("radio_down")
 	if blind:
-		_txt(_map_o + Vector2(0.0, 14.0), "LIAISON COUPÉE", 12, ink_warn, HORIZONTAL_ALIGNMENT_CENTER, float(MAP_PX))
+		_txt(_map_o + Vector2(0.0, 14.0), Lang.t("LIAISON COUPÉE"), 12, ink_warn, HORIZONTAL_ALIGNMENT_CENTER, float(MAP_PX))
 	# portes assiégées, puis immeubles infestés
 	for b in ([] if blind else ctx.buildings.siege_list()):
 		var q1 := _mp(ctx.city.b_cx[b], ctx.city.b_cz[b])
@@ -2046,43 +2049,43 @@ func _map_circle(center: Vector2, meters: float, col: Color) -> void:
 
 func _draw_help(sz: Vector2) -> void:
 	var rows := [
-		["SOURIS", "orienter la nacelle"],
-		["ZQSD / WASD", "orienter (Maj = rapide)"],
-		["CLIC GAUCHE", "tirer"],
-		["1 2 3 / TAB", "25 mm · 40 mm · 105 mm (chacune se recharge à part)"],
-		["MOLETTE", "zoom"],
-		["ESPACE", "blanc chaud / noir chaud"],
-		["C", "marquage couleur civils / zombies"],
-		["R", "recentrer l'orbite sur la visée"],
-		["M", "carte tactique"],
-		["N", "couper / rétablir le son"],
-		["V", "couper / rétablir les voix radio"],
-		["T", "taille du texte (3 niveaux)"],
-		["H", "cette aide"],
-		["ÉCHAP / P", "pause"],
+		[Lang.t("SOURIS"), Lang.t("orienter la nacelle")],
+		[Lang.t("ZQSD / WASD"), Lang.t("orienter (Maj = rapide)")],
+		[Lang.t("CLIC GAUCHE"), Lang.t("tirer")],
+		[Lang.t("1 2 3 / TAB"), Lang.t("25 mm · 40 mm · 105 mm (chacune se recharge à part)")],
+		[Lang.t("MOLETTE"), Lang.t("zoom")],
+		[Lang.t("ESPACE"), Lang.t("blanc chaud / noir chaud")],
+		["C", Lang.t("marquage couleur civils / zombies")],
+		["R", Lang.t("recentrer l'orbite sur la visée")],
+		["M", Lang.t("carte tactique")],
+		["N", Lang.t("couper / rétablir le son")],
+		["V", Lang.t("couper / rétablir les voix radio")],
+		["T", Lang.t("taille du texte (3 niveaux)")],
+		["H", Lang.t("cette aide")],
+		[Lang.t("ÉCHAP / P"), Lang.t("pause")],
 	]
 	if ctx.designator != null and ctx.designator.level() > 0:
-		rows.insert(4, ["CLIC DROIT / E", "désigner un infecté au laser · relâcher"])
+		rows.insert(4, [Lang.t("CLIC DROIT / E"), Lang.t("désigner un infecté au laser · relâcher")])
 	if ctx.supports != null and not ctx.supports.owned_ids().is_empty():
-		rows.insert(4, ["4 5 6 7", "appuis sur la visée : barrage · drone · leurre · largage"])
+		rows.insert(4, ["4 5 6 7", Lang.t("appuis sur la visée : barrage · drone · leurre · largage")])
 	var tips := [
-		"Le bandeau URGENT (en haut) dit quoi faire maintenant : la cible, sa direction, sa distance, l'arme à prendre.",
-		"Mode Recrue : le viseur est attiré vers la zone urgente. Bougez la souris pour reprendre la main.",
-		"Raser un immeuble (105 mm) tue TOUS ses habitants. Ne le faites que s'il est perdu :",
-		"  OUI : %d infectés dedans ou plus (ils sortent alors en flot) et %d habitants au plus." % [ctx.buildings.raze_min_inf(), int(ctx.rule("raze_max_occ", 14.0))],
-		"  OUI aussi : 2 habitants ou moins avec 2 infectés, ou immeuble submergé (≥ ⅓ d'infectés).",
-		"  NON : la porte tient encore (abattez les infectés devant la porte au 25 mm).",
-		"  NON : moins de %d infectés dedans, ou trop d'habitants à ensevelir (tenez la rue)." % ctx.buildings.raze_min_inf(),
-		"Un immeuble à raser est ROUGE : dans la scène, par son cadre, et sur la minicarte. Le conseil RASER : OUI / NON suit la visée.",
-		_prices("Immeuble perdu rasé : −{e} points par civil, comme un civil dévoré, sans bavure."),
-		_prices("Immeuble qui tenait encore ou civil tué par un tir : −{c} points, série rompue."),
+		Lang.t("Le bandeau URGENT (en haut) dit quoi faire maintenant : la cible, sa direction, sa distance, l'arme à prendre."),
+		Lang.t("Mode Recrue : le viseur est attiré vers la zone urgente. Bougez la souris pour reprendre la main."),
+		Lang.t("Raser un immeuble (105 mm) tue TOUS ses habitants. Ne le faites que s'il est perdu :"),
+		Lang.t("  OUI : %d infectés dedans ou plus (ils sortent alors en flot) et %d habitants au plus.") % [ctx.buildings.raze_min_inf(), int(ctx.rule("raze_max_occ", 14.0))],
+		Lang.t("  OUI aussi : 2 habitants ou moins avec 2 infectés, ou immeuble submergé (≥ ⅓ d'infectés)."),
+		Lang.t("  NON : la porte tient encore (abattez les infectés devant la porte au 25 mm)."),
+		Lang.t("  NON : moins de %d infectés dedans, ou trop d'habitants à ensevelir (tenez la rue).") % ctx.buildings.raze_min_inf(),
+		Lang.t("Un immeuble à raser est ROUGE : dans la scène, par son cadre, et sur la minicarte. Le conseil RASER : OUI / NON suit la visée."),
+		_prices(Lang.t("Immeuble perdu rasé : −{e} points par civil, comme un civil dévoré, sans bavure.")),
+		_prices(Lang.t("Immeuble qui tenait encore ou civil tué par un tir : −{c} points, série rompue.")),
 	]
 	if ctx.lock != null and ctx.lock.level > 0.0:
-		tips.append("Un carré rouge entoure un infecté caché derrière un immeuble : visez-le, le tir est guidé jusqu'à la rue.")
+		tips.append(Lang.t("Un carré rouge entoure un infecté caché derrière un immeuble : visez-le, le tir est guidé jusqu'à la rue."))
 	if not ctx.buildings.sites.is_empty():
-		tips.append("Un anneau doré sur la carte marque un lieu stratégique (hôpital, clinique, commissariat, mairie) : ses civils comptent double.")
+		tips.append(Lang.t("Un anneau doré sur la carte marque un lieu stratégique (hôpital, clinique, commissariat, mairie) : ses civils comptent double."))
 	if ctx.director.boss_state != "none":
-		tips.append("Le foyer d'infection éclôt en pleine nuit : 50 infectés en sortent. Rasez-le au 105 mm avant l'aube, sinon le secteur est perdu.")
+		tips.append(Lang.t("Le foyer d'infection éclôt en pleine nuit : 50 infectés en sortent. Rasez-le au 105 mm avant l'aube, sinon le secteur est perdu."))
 	# mise en page en unités de base (texte « normal »), puis réduite si besoin pour tenir dans l'écran
 	var base_h := 72.0 + (rows.size() - 1) * 22.0 + 34.0 + tips.size() * 20.0
 	var base_w := 700.0
@@ -2091,13 +2094,13 @@ func _draw_help(sz: Vector2) -> void:
 	var h := base_h * ts
 	var o := Vector2(sz.x * 0.5 - 340.0 * ts, maxf((sz.y - h) * 0.5 + 30.0 * ts, 36.0 * ts))
 	draw_rect(Rect2(o - Vector2(20.0, 30.0) * ts, Vector2(base_w, base_h) * ts), C_BG)
-	_txt(o, "COMMANDES", 18)
+	_txt(o, Lang.t("COMMANDES"), 18)
 	for i in rows.size():
 		var y := o.y + (30.0 + i * 22.0) * ts
 		_txt(Vector2(o.x, y), rows[i][0], 15, ink_dim)
 		_txt(Vector2(o.x + 160.0 * ts, y), rows[i][1], 15, ink_main)
 	var ty := o.y + (30.0 + rows.size() * 22.0 + 14.0) * ts
-	_txt(Vector2(o.x, ty), "QUOI FAIRE, ET QUAND RASER UN IMMEUBLE", 18)
+	_txt(Vector2(o.x, ty), Lang.t("QUOI FAIRE, ET QUAND RASER UN IMMEUBLE"), 18)
 	for i in tips.size():
 		_txt(Vector2(o.x, ty + (26.0 + i * 20.0) * ts), str(tips[i]), 14, ink_siege if (i == 2) else ink_main)
 	ts = save_ts
@@ -2105,11 +2108,11 @@ func _draw_help(sz: Vector2) -> void:
 
 func _draw_pause(sz: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.5))
-	_txt(Vector2(0, sz.y * 0.5), "PAUSE", 40, ink_main, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	_txt(Vector2(0, sz.y * 0.5 + _s(36.0)), "Échap ou P pour reprendre", 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	_txt(Vector2(0, sz.y * 0.5 + _s(64.0)), "T : taille du texte (%s)" % str(TEXT_NAMES[text_level]).to_lower(), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	_txt(Vector2(0, sz.y * 0.5), Lang.t("PAUSE"), 40, ink_main, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	_txt(Vector2(0, sz.y * 0.5 + _s(36.0)), Lang.t("Échap ou P pour reprendre"), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	_txt(Vector2(0, sz.y * 0.5 + _s(64.0)), Lang.t("T : taille du texte (%s)") % Lang.t(str(TEXT_NAMES[text_level])).to_lower(), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	if ctx.director.endless:
-		_txt(Vector2(0, sz.y * 0.5 + _s(92.0)), "Entrée : mettre fin à la patrouille (le score est conservé)", 16, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_txt(Vector2(0, sz.y * 0.5 + _s(92.0)), Lang.t("Entrée : mettre fin à la patrouille (le score est conservé)"), 16, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 
 
 ## Score, série et derniers gains (en haut à droite, sous les compteurs).
@@ -2117,10 +2120,10 @@ func _draw_score(x: float, y: float, rc: float) -> void:
 	var sc = ctx.score
 	if sc == null:
 		return
-	_txt(Vector2(x, y), "SCORE %s" % _thousands(sc.points), 20, ink_warn if sc.points < 0 else ink_main, HORIZONTAL_ALIGNMENT_RIGHT, rc)
+	_txt(Vector2(x, y), Lang.t("SCORE %s") % _thousands(sc.points), 20, ink_warn if sc.points < 0 else ink_main, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	var col := ink_main if sc.mult <= 1 else (ink_siege if sc.mult < 4 else ink_good)
 	var y2 := y + _s(24.0)
-	_txt(Vector2(x, y2), "SÉRIE %d   ×%d" % [sc.chain, sc.mult], 15, col, HORIZONTAL_ALIGNMENT_RIGHT, rc)
+	_txt(Vector2(x, y2), Lang.t("SÉRIE %d   ×%d") % [sc.chain, sc.mult], 15, col, HORIZONTAL_ALIGNMENT_RIGHT, rc)
 	var nxt: int = sc.next_tier_at()
 	if nxt > 0:
 		var base: int = 0
@@ -2152,9 +2155,4 @@ func _draw_score(x: float, y: float, rc: float) -> void:
 
 
 func _thousands(n: int) -> String:
-	if n < 0:
-		return "-" + _thousands(-n)
-	var s := str(n)
-	if n >= 1000:
-		s = "%d %03d" % [n / 1000, n % 1000]
-	return s
+	return Lang.thousands(n)

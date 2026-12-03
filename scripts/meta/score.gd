@@ -2,6 +2,8 @@ extends RefCounted
 ## Score de la partie : points, série (multiplicateur), statistiques, étoiles et note de fin de mission.
 ## Le barème est dans data/scoring.json ; les paliers de note et les étoiles sont dans le fichier de mission.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const RATINGS := ["D", "C", "B", "A", "S"]
 
 var ctx
@@ -114,14 +116,14 @@ func on_zombie_killed(runner: bool, inside: bool = false, base_pts: int = 0, zty
 ## Un appui (barrage, drone, leurre, largage) vient d'être demandé.
 func on_support(id: String) -> void:
 	st["supports"] = int(st["supports"]) + 1
-	_log("APPUI  %s" % (ctx.supports.short_name(id) if ctx.supports != null else id.to_upper()), "info")
+	_log(Lang.t("APPUI  %s") % (ctx.supports.short_name(id) if ctx.supports != null else id.to_upper()), "info")
 
 
 ## Nuit blanche : la vague n est tenue (prime croissante).
 func on_wave(n: int, pts: int) -> void:
 	st["waves"] = maxi(int(st["waves"]), n)
 	points += pts
-	_log("VAGUE %d TENUE  +%d" % [n, pts], "good")
+	_log(Lang.t("VAGUE %d TENUE  +%d") % [n, pts], "good")
 
 
 ## `w` : poids du lieu des civils (2 sous un lieu stratégique : ils coûtent double) ; les compteurs gardent le nombre réel de civils.
@@ -140,8 +142,8 @@ func on_collateral(n: int, w: int = 1, f: float = 1.0) -> void:
 	chain = int(floor(float(chain) * clampf(ctx.mod("chain_keep"), 0.0, 0.9)))
 	mult = tier_of(chain)
 	if before >= 5:
-		_log("SÉRIE ROMPUE (%d)" % before if chain == 0 else "SÉRIE RÉDUITE (%d > %d)" % [before, chain], "bad")
-	_log("%d  civil%s touché%s%s" % [pen, "s" if n > 1 else "", "s" if n > 1 else "", "  (lieu stratégique ×%d)" % w if w > 1 else ""], "bad")
+		_log(Lang.t("SÉRIE ROMPUE (%d)") % before if chain == 0 else Lang.t("SÉRIE RÉDUITE (%d > %d)") % [before, chain], "bad")
+	_log(Lang.n("%d  civil touché%s", "%d  civils touchés%s", n) % [pen, Lang.t("  (lieu stratégique ×%d)") % w if w > 1 else ""], "bad")
 
 
 ## `f` : part de la peine pour un civil des rues (règle `amb_lost_weight` de la mission, 1 pour les autres).
@@ -156,7 +158,7 @@ func on_contained(n: int, w: int = 1) -> void:
 		return
 	points += n * w * _pts("civ_eaten")
 	st["contained"] += n
-	_log("%d  immeuble perdu rasé (%d civil%s%s)" % [n * w * _pts("civ_eaten"), n, "s" if n > 1 else "", ", lieu stratégique ×%d" % w if w > 1 else ""], "info")
+	_log(Lang.n("%d  immeuble perdu rasé (%d civil%s)", "%d  immeuble perdu rasé (%d civils%s)", n) % [n * w * _pts("civ_eaten"), n, Lang.t(", lieu stratégique ×%d") % w if w > 1 else ""], "info")
 
 
 ## Le foyer d'infection de la mission est rasé : prime comptée à part au débriefing (`st["boss_points"]`).
@@ -164,14 +166,14 @@ func on_boss(pts: int) -> void:
 	points += pts
 	st["boss"] = int(st.get("boss", 0)) + 1
 	st["boss_points"] = int(st.get("boss_points", 0)) + pts
-	_log("+%d  FOYER RASÉ" % pts, "good")
+	_log(Lang.t("+%d  FOYER RASÉ") % pts, "good")
 
 
 func on_saved(n: int) -> void:
 	var gain := n * _pts("civ_saved")
 	points += gain
 	st["saved"] += n
-	_log("+%d  civil sauvé" % gain if n == 1 else "+%d  civils sauvés" % gain, "good")
+	_log(Lang.n("+%d  civil sauvé", "+%d  civils sauvés", n) % gain, "good")
 
 
 func add_bonus(label: String, pts: int) -> void:
@@ -263,38 +265,38 @@ func _star(def: Dictionary, won: bool, total: int) -> Dictionary:
 	match str(def.get("type", "")):
 		"win":
 			ok = won
-			gap = "Il fallait tenir le secteur."
+			gap = Lang.t("Il fallait tenir le secteur.")
 		"lost_max":
 			ok = won and d.lost <= int(v)
-			gap = "Il fallait perdre %d civil%s de moins." % [d.lost - int(v), "s" if d.lost - int(v) > 1 else ""]
+			gap = Lang.n("Il fallait perdre %d civil de moins.", "Il fallait perdre %d civils de moins.", d.lost - int(v)) % (d.lost - int(v))
 		"collateral_max":
 			ok = won and d.collateral <= int(v)
-			gap = "Il fallait %d victime%s collatérale%s de moins." % [d.collateral - int(v), "s" if d.collateral - int(v) > 1 else "", "s" if d.collateral - int(v) > 1 else ""]
+			gap = Lang.n("Il fallait %d victime collatérale de moins.", "Il fallait %d victimes collatérales de moins.", d.collateral - int(v)) % (d.collateral - int(v))
 		"destroyed_max":
 			ok = won and d.destroyed <= int(v)
-			gap = "Il fallait raser %d immeuble%s de moins." % [d.destroyed - int(v), "s" if d.destroyed - int(v) > 1 else ""]
+			gap = Lang.n("Il fallait raser %d immeuble de moins.", "Il fallait raser %d immeubles de moins.", d.destroyed - int(v)) % (d.destroyed - int(v))
 		"kills_min":
 			ok = won and d.kills >= int(v)
-			gap = "Il manquait %d infecté%s neutralisé%s." % [int(v) - d.kills, "s" if int(v) - d.kills > 1 else "", "s" if int(v) - d.kills > 1 else ""]
+			gap = Lang.n("Il manquait %d infecté neutralisé.", "Il manquait %d infectés neutralisés.", int(v) - d.kills) % (int(v) - d.kills)
 		"saved_min":
 			ok = won and d.saved >= int(v)
-			gap = "Il manquait %d civil%s sauvé%s." % [int(v) - d.saved, "s" if int(v) - d.saved > 1 else "", "s" if int(v) - d.saved > 1 else ""]
+			gap = Lang.n("Il manquait %d civil sauvé.", "Il manquait %d civils sauvés.", int(v) - d.saved) % (int(v) - d.saved)
 		"score_min":
 			ok = won and total >= int(v)
-			gap = "Il manquait %d points." % maxi(int(v) - total, 0)
+			gap = Lang.t("Il manquait %d points.") % maxi(int(v) - total, 0)
 		"rating_min":
 			var need: String = str(def.get("value", "A"))
 			ok = won and RATINGS.find(rating_for(total)) >= RATINGS.find(need)
 			var targets: Array = ctx.mission.get("score_targets", [])
 			var idx: int = RATINGS.find(need) - 1
-			gap = "Il manquait %d points pour la note %s." % [maxi(int(targets[idx]) - total, 0), need] if idx >= 0 and idx < targets.size() else ""
+			gap = Lang.t("Il manquait %d points pour la note %s.") % [maxi(int(targets[idx]) - total, 0), need] if idx >= 0 and idx < targets.size() else ""
 		"objective":
 			ok = ctx.objectives != null and ctx.objectives.is_done(str(def.get("id", "")))
-			gap = "Objectif non réussi."
+			gap = Lang.t("Objectif non réussi.")
 		"objectives_min":
 			var done: int = ctx.objectives.count_done("secondary") if ctx.objectives != null else 0
 			ok = won and done >= int(v)
-			gap = "Il manquait %d objectif%s secondaire%s." % [int(v) - done, "s" if int(v) - done > 1 else "", "s" if int(v) - done > 1 else ""]
+			gap = Lang.n("Il manquait %d objectif secondaire.", "Il manquait %d objectifs secondaires.", int(v) - done) % (int(v) - done)
 	return {"text": str(def.get("text", "")), "ok": ok, "gap": "" if ok else gap}
 
 
@@ -313,19 +315,19 @@ func finish(won: bool) -> Dictionary:
 	st["protected"] = prot
 	if won and not d.endless:
 		if prot > 0:
-			bonuses.append(["Civils protégés (%d)" % prot, prot * _pts("protected_civ")])
+			bonuses.append([Lang.t("Civils protégés (%d)") % prot, prot * _pts("protected_civ")])
 		var margin: int = d.max_lost - d.lost
 		if margin > 0:
-			bonuses.append(["Marge sur le seuil de pertes (%d)" % margin, margin * _pts("lost_margin")])
+			bonuses.append([Lang.t("Marge sur le seuil de pertes (%d)") % margin, margin * _pts("lost_margin")])
 		if d.time_left() > 1.0:
-			bonuses.append(["Secteur sécurisé avant l'aube (%d s)" % int(d.time_left()), int(d.time_left()) * _pts("time_left_per_s")])
+			bonuses.append([Lang.t("Secteur sécurisé avant l'aube (%d s)") % int(d.time_left()), int(d.time_left()) * _pts("time_left_per_s")])
 	var obj_pts: int = int(st["obj_points"])
 	var boss_pts: int = int(st.get("boss_points", 0))
 	var sub := points - obj_pts - boss_pts
 	if obj_pts > 0:
-		bonuses.push_front(["Objectifs accomplis (%d)" % int(st["objectives"]), obj_pts])
+		bonuses.push_front([Lang.t("Objectifs accomplis (%d)") % int(st["objectives"]), obj_pts])
 	if boss_pts > 0:
-		bonuses.push_front(["Foyer d'infection rasé", boss_pts])
+		bonuses.push_front([Lang.t("Foyer d'infection rasé"), boss_pts])
 	var total := sub
 	for b in bonuses:
 		total += int(b[1])

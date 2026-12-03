@@ -2,6 +2,8 @@ extends RefCounted
 ## Éléments d'interface des menus et du débriefing, au style de la visée thermique : texte clair cerclé de noir,
 ## cadres fins, aucune image. Tout est construit par le code (pas de scène).
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const MAIN := Color(0.93, 0.98, 1.0, 0.95)
 const DIM := Color(0.93, 0.98, 1.0, 0.62)
 const WARN := Color(1.0, 0.5, 0.4, 1.0)
@@ -277,9 +279,9 @@ class VoicePreview extends Control:
 			for i in 5:
 				draw_line(Vector2(34 + i * 4, 18 + (i % 2) * 6), Vector2(34 + i * 4, 38 - (i % 3) * 3), col, 1.2)
 		if pitch < 0.97:
-			draw_string(ThemeDB.fallback_font, Vector2(26, 52), "GRAVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
+			draw_string(ThemeDB.fallback_font, Vector2(26, 52), Lang.t("GRAVE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
 		elif pitch > 1.03:
-			draw_string(ThemeDB.fallback_font, Vector2(26, 52), "AIGU", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
+			draw_string(ThemeDB.fallback_font, Vector2(26, 52), Lang.t("AIGU"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
 
 
 static func box(bg: Color, border: Color, w: int = 1, mx: float = 14.0, my: float = 8.0) -> StyleBoxFlat:
@@ -356,34 +358,19 @@ static func button(text: String, cb: Callable, min_w: float = 200.0) -> Button:
 
 
 static func thousands(n: int) -> String:
-	var neg := n < 0
-	var s := str(absi(n))
-	var out := ""
-	while s.length() > 3:
-		out = " " + s.substr(s.length() - 3) + out
-		s = s.substr(0, s.length() - 3)
-	return ("-" if neg else "") + s + out
+	return Lang.thousands(n)
 
 
-const MONTHS := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
-
-
-## « 2026-11-23 » -> « 23 novembre 2026 » (ou « 23 nov. » si short).
+## « 2026-11-23 » -> « 23 novembre 2026 » (ou « 23 nov. » si short), dans la langue en cours (nom historique : voir Lang.date).
 static func date_fr(date: String, short: bool = false) -> String:
-	var p := date.split("-")
-	if p.size() != 3 or not p[1].is_valid_int() or not p[2].is_valid_int():
-		return date
-	var mo: String = MONTHS[clampi(int(p[1]) - 1, 0, 11)]
-	if short:
-		return "%d %s" % [int(p[2]), mo if mo.length() <= 4 else mo.substr(0, 3) + "."]
-	return "%d%s %s %s" % [int(p[2]), "er" if int(p[2]) == 1 else "", mo, p[0]]
+	return Lang.date(date, short)
 
 
 ## Durée en « 12 min 05 » (ou « 45 s » en dessous d'une minute).
 static func duration_fr(secs: int) -> String:
 	if secs < 60:
-		return "%d s" % secs
-	return "%d min %02d" % [secs / 60, secs % 60]
+		return Lang.t("%d s") % secs
+	return Lang.t("%d min %02d") % [secs / 60, secs % 60]
 
 
 static func rating_color(r: String) -> Color:

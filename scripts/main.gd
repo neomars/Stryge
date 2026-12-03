@@ -9,6 +9,7 @@ extends Node3D
 ##   --profile=chemin.json (profil du joueur ailleurs que dans user://profile.json)  --noprofile (profil neuf, jamais sauvegardé ;
 ##   c'est aussi le cas avec --autopilot, sauf si --profile est donné)
 
+const Lang := preload("res://scripts/core/lang.gd")
 const Ctx := preload("res://scripts/ctx.gd")
 const CityData := preload("res://scripts/world/city_data.gd")
 const CityGen := preload("res://scripts/world/city_generator.gd")
@@ -74,6 +75,13 @@ func _ready() -> void:
 		set_process_input(false)
 		get_tree().quit(ExportCheck.run(str(args.get("check-out", ""))))
 		return
+	# profil du joueur : grade, améliorations, médailles, cosmétiques (les essais automatiques n'écrivent jamais le vrai profil)
+	var prof_path := "user://profile.json"
+	if args.has("profile"):
+		prof_path = str(args["profile"])
+	elif args.has("noprofile") or args.has("autopilot"):
+		prof_path = ""
+	Lang.start(args, prof_path)              # la langue est connue avant le chargement des données (elles sont traduites en les lisant)
 	ctx = Ctx.new()
 
 	var wj = _load_json("res://data/weapons.json")
@@ -82,22 +90,17 @@ func _ready() -> void:
 		push_error("Données de jeu introuvables (data/*.json).")
 		get_tree().quit(1)
 		return
-	# profil du joueur : grade, améliorations, médailles, cosmétiques (les essais automatiques n'écrivent jamais le vrai profil)
 	var defs = Defs.load_all()
 	if not defs.ok():
 		push_error("Données de progression : %s" % defs.error)
 		get_tree().quit(1)
 		return
-	var prof_path := "user://profile.json"
-	if args.has("profile"):
-		prof_path = str(args["profile"])
-	elif args.has("noprofile") or args.has("autopilot"):
-		prof_path = ""
 	ctx.profile = Profile.new()
 	ctx.profile.setup(defs, prof_path)
 	ctx.profile.load_file()
 	if ctx.profile.load_error != "":
 		push_warning(ctx.profile.load_error)
+	ctx.profile.settings["lang"] = Lang.code          # la langue en cours est celle que le profil retiendra
 	# secteur et difficulté de cette partie
 	var sess := _pick_session(defs)
 	session = sess
@@ -353,7 +356,7 @@ func _load_json(path: String):
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return null
-	return JSON.parse_string(f.get_as_text())
+	return Lang.data(path.get_file().get_basename(), JSON.parse_string(f.get_as_text()))
 
 
 # ---------------------------------------------------------------- états
@@ -491,6 +494,16 @@ func modes_unlocked() -> bool:
 	return int(ctx.profile.stats["wins"]) >= int(ctx.profile.defs.modes.get("unlock_wins", 1))
 
 
+## Change la langue du jeu (briefing ou débriefing seulement) : le choix est mémorisé (dans le profil, et pour cette exécution même
+## sans profil), puis la scène est rechargée : tous les textes, données comprises, sont refaits dans la nouvelle langue.
+func set_language(c: String) -> void:
+	if not Lang.CODES.has(c) or c == Lang.code or (state != "briefing" and state != "ended"):
+		return
+	Engine.set_meta("pnc_lang", c)
+	ctx.profile.settings["lang"] = c
+	reload_for_loadout()
+
+
 ## Lance le défi du jour (celui de la date donnée, par défaut d'aujourd'hui) : même scénario pour tous, à chaque essai.
 func start_daily(date: String = "") -> void:
 	var defs = ctx.profile.defs
@@ -621,7 +634,7 @@ func _input(event: InputEvent) -> void:
 			KEY_R:
 				if state == "playing":
 					ctx.gunship.recenter()
-					ctx.say("recenter", {}, "Nocturne 2-1 : recentrage de l'orbite sur la zone visée.", "info")
+					ctx.say("recenter", {}, Lang.t("Nocturne 2-1 : recentrage de l'orbite sur la zone visée."), "info")
 			KEY_M:
 				show_map = not show_map
 			KEY_N:
@@ -648,7 +661,7 @@ func _call_support(i: int) -> void:
 	if ctx.sound != null:
 		ctx.sound.cue("lock" if why == "" else "fail")
 	if why != "":
-		ctx.radio("Appui refusé : " + why, "alert")
+		ctx.radio(Lang.t("Appui refusé : %s") % why, "alert")
 
 
 ## Désignateur laser (clic droit ou E) : verrouille l'infecté le plus proche du réticule, ou relâche le verrou.

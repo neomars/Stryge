@@ -3,6 +3,7 @@ extends RefCounted
 ## verrous, la fiche du secteur choisi et le choix de la difficulté. Écran de contrôles construit par Screens (même schéma
 ## que l'atelier) ; le départ passe par Game.select_session (la ville est régénérée).
 
+const Lang := preload("res://scripts/core/lang.gd")
 const UiKit := preload("res://scripts/ui/ui_kit.gd")
 const Campaign := preload("res://scripts/meta/campaign.gd")
 
@@ -137,14 +138,14 @@ class MapCanvas extends Control:
 		for k in n_ring:
 			if k % 4 != 3:
 				draw_line(ring[k], ring[k + 1], Color(0.93, 0.98, 1.0, 0.24), 2.0, true)
-		draw_string(font, _pt(Vector2(0.20, 0.80)), "PÉRIPHÉRIQUE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.93, 0.98, 1.0, 0.40))
+		draw_string(font, _pt(Vector2(0.20, 0.80)), Lang.t("PÉRIPHÉRIQUE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.93, 0.98, 1.0, 0.40))
 		# Seine
 		var river_px := PackedVector2Array()
 		for p in _river:
 			river_px.append(_pt(p))
 		draw_polyline(river_px, Color(0.30, 0.55, 0.85, 0.30), 11.0, true)
 		draw_polyline(river_px, Color(0.45, 0.72, 1.0, 0.65), 3.0, true)
-		draw_string(font, _pt(Vector2(0.80, 0.865)), "SEINE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.55, 0.78, 1.0, 0.70))
+		draw_string(font, _pt(Vector2(0.80, 0.865)), Lang.t("SEINE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.55, 0.78, 1.0, 0.70))
 		# fil de la campagne
 		for i in items.size() - 1:
 			var a1: Vector2 = _pt(items[i]["pos"])
@@ -188,10 +189,10 @@ class MapCanvas extends Control:
 				draw_string(font, Vector2(tx, p.y + 14.0), str(it["tag"]), al, 200.0, 12, dim)
 			else:
 				var miss := int(it["missing"])
-				draw_string(font, Vector2(tx, p.y + 14.0), "encore %d étoile%s" % [miss, "s" if miss > 1 else ""], al, 200.0, 12, Color(1.0, 0.5, 0.4, 0.9))
+				draw_string(font, Vector2(tx, p.y + 14.0), Lang.n("encore %d étoile", "encore %d étoiles", miss) % miss, al, 200.0, 12, Color(1.0, 0.5, 0.4, 0.9))
 		# cumul d'étoiles
 		_star(Vector2(PAD - 8.0, size.y - 22.0), 8.0, true, gold)
-		draw_string(font, Vector2(PAD + 6.0, size.y - 16.0), "%d / %d étoiles" % [stars_total, stars_all], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, main)
+		draw_string(font, Vector2(PAD + 6.0, size.y - 16.0), Lang.t("%d / %d étoiles") % [stars_total, stars_all], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, main)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.93, 0.98, 1.0, 0.35), false, 1.0)
 
 
@@ -208,8 +209,8 @@ func build(v: VBoxContainer, p_from: String) -> void:
 	var cur := str(ctx.mission.get("id", ""))
 	sel = maxi(defs.sector_index(cur), 0)
 	level = maxi(defs.level_index(str(ctx.difficulty().get("id", defs.default_level))), 0)
-	v.add_child(UiKit.label("CAMPAGNE", 30, UiKit.MAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(UiKit.label("Chaque étoile décrochée ouvre la route vers le secteur suivant.", 14, UiKit.DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UiKit.label(Lang.t("CAMPAGNE"), 30, UiKit.MAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UiKit.label(Lang.t("Chaque étoile décrochée ouvre la route vers le secteur suivant."), 14, UiKit.DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UiKit.hline())
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 24)
@@ -227,12 +228,12 @@ func build(v: VBoxContainer, p_from: String) -> void:
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 16)
 	v.add_child(bar)
-	var hint := UiKit.label("←  →  secteur      ↑  ↓  ou  1 2 3  difficulté", 12, UiKit.DIM)
+	var hint := UiKit.label(Lang.t("←  →  secteur      ↑  ↓  ou  1 2 3  difficulté"), 12, UiKit.DIM)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(hint)
-	bar.add_child(UiKit.button("Retour   (Échap)", Callable(scr, "close_campaign"), 180.0))
-	bar.add_child(UiKit.button("Modes de jeu   (J)", Callable(scr, "open_modes").bind("campaign"), 220.0))
-	_go = UiKit.button("Briefing du secteur   (Entrée)", Callable(self, "open_sector").bind(-1), 330.0)
+	bar.add_child(UiKit.button(Lang.t("Retour   (Échap)"), Callable(scr, "close_campaign"), 180.0))
+	bar.add_child(UiKit.button(Lang.t("Modes de jeu   (J)"), Callable(scr, "open_modes").bind("campaign"), 220.0))
+	_go = UiKit.button(Lang.t("Briefing du secteur   (Entrée)"), Callable(self, "open_sector").bind(-1), 330.0)
 	bar.add_child(_go)
 	_refresh_map()
 	_refresh_side()
@@ -269,12 +270,12 @@ func set_level(i: int) -> void:
 
 
 static func _mult(x: float) -> String:
-	var s := ("%.1f" % x).replace(".", ",")
-	return s.trim_suffix(",0")
+	var s := Lang.dec("%.1f" % x)
+	return s.trim_suffix(Lang.dec(".0"))
 
 
 func _level_text(lv: Dictionary) -> String:
-	return "%s\nGains : XP ×%s  ·  crédits ×%s" % [str(lv["text"]), _mult(float(lv["xp_mult"])), _mult(float(lv["credit_mult"]))]
+	return Lang.t("%s\nGains : XP ×%s  ·  crédits ×%s") % [str(lv["text"]), _mult(float(lv["xp_mult"])), _mult(float(lv["credit_mult"]))]
 
 
 ## Fiche du secteur choisi.
@@ -289,11 +290,11 @@ func _refresh_side() -> void:
 	var id := str(sc["id"])
 	var open: bool = Campaign.is_unlocked(defs, prof, id)
 	var rec: Dictionary = prof.mission_record(id)
-	_side.add_child(UiKit.label("SECTEUR %d  ·  %s" % [sel + 1, str(sc["tag"]).to_upper()], 13, UiKit.DIM))
+	_side.add_child(UiKit.label(Lang.t("SECTEUR %d  ·  %s") % [sel + 1, str(sc["tag"]).to_upper()], 13, UiKit.DIM))
 	_side.add_child(UiKit.label(str(sc["name"]).to_upper(), 28, UiKit.MAIN if open else UiKit.DIM))
 	if not open:
 		var miss: int = Campaign.stars_missing(defs, prof, id)
-		_side.add_child(UiKit.label("VERROUILLÉ  ·  encore %d étoile%s à décrocher" % [miss, "s" if miss > 1 else ""], 15, UiKit.WARN))
+		_side.add_child(UiKit.label(Lang.n("VERROUILLÉ  ·  encore %d étoile à décrocher", "VERROUILLÉ  ·  encore %d étoiles à décrocher", miss) % miss, 15, UiKit.WARN))
 	var txt := UiKit.label(str(sc["text"]), 14, UiKit.MAIN)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt.custom_minimum_size = Vector2(430, 0)
@@ -305,11 +306,11 @@ func _refresh_side() -> void:
 	if int(rec["plays"]) > 0:
 		var rt: int = int(rec["best_rating"])
 		var bd: int = int(rec.get("best_diff", -1))
-		_side.add_child(UiKit.row("Meilleur score", UiKit.thousands(int(rec["best_score"])), UiKit.DIM, UiKit.MAIN, 14))
-		_side.add_child(UiKit.row("Meilleure note", str(prof.RATINGS[rt]) if rt >= 0 else "—", UiKit.DIM, UiKit.rating_color(str(prof.RATINGS[rt]) if rt >= 0 else "—"), 14))
-		_side.add_child(UiKit.row("Gagné à la difficulté", str(defs.levels[bd]["name"]) if bd >= 0 and bd < defs.levels.size() else "pas encore gagné", UiKit.DIM, UiKit.MAIN, 14))
+		_side.add_child(UiKit.row(Lang.t("Meilleur score"), UiKit.thousands(int(rec["best_score"])), UiKit.DIM, UiKit.MAIN, 14))
+		_side.add_child(UiKit.row(Lang.t("Meilleure note"), str(prof.RATINGS[rt]) if rt >= 0 else "—", UiKit.DIM, UiKit.rating_color(str(prof.RATINGS[rt]) if rt >= 0 else "—"), 14))
+		_side.add_child(UiKit.row(Lang.t("Gagné à la difficulté"), str(defs.levels[bd]["name"]) if bd >= 0 and bd < defs.levels.size() else Lang.t("pas encore gagné"), UiKit.DIM, UiKit.MAIN, 14))
 	elif open:
-		_side.add_child(UiKit.label("Secteur encore vierge.", 14, UiKit.DIM))
+		_side.add_child(UiKit.label(Lang.t("Secteur encore vierge."), 14, UiKit.DIM))
 	# étoiles à décrocher
 	var base: Dictionary = Campaign.load_mission(defs, id)
 	var done: Array = rec["stars_done"]
@@ -325,7 +326,7 @@ func _refresh_side() -> void:
 		_side.add_child(h)
 	_side.add_child(UiKit.hline())
 	# difficulté
-	_side.add_child(UiKit.label("DIFFICULTÉ", 13, UiKit.DIM))
+	_side.add_child(UiKit.label(Lang.t("DIFFICULTÉ"), 13, UiKit.DIM))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
 	_side.add_child(hb)
@@ -356,7 +357,7 @@ func open_sector(i: int = -1) -> void:
 	var id := str(defs.sectors[sel]["id"])
 	if not Campaign.is_unlocked(defs, prof, id):
 		var miss: int = Campaign.stars_missing(defs, prof, id)
-		scr.toast("Secteur verrouillé : encore %d étoile%s à décrocher." % [miss, "s" if miss > 1 else ""])
+		scr.toast(Lang.n("Secteur verrouillé : encore %d étoile à décrocher.", "Secteur verrouillé : encore %d étoiles à décrocher.", miss) % miss)
 		return
 	var lid := str(defs.levels[level]["id"])
 	if from == "briefing" and id == str(ctx.mission.get("id", "")) and ctx.mode == "campaign":

@@ -17,6 +17,8 @@ extends RefCounted
 ## À niveau égal, le plus proche de la visée gagne ; la priorité en place garde sa place (hystérésis) et les plus basses ne la remplacent
 ## pas avant HOLD_S secondes : le bandeau et le viseur ne sautent pas d'une cible à l'autre.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const PERIOD := 0.25            # recalcul au plus tous les 0,25 s de jeu (le résultat est mis en cache)
 const HOLD_S := 3.0             # une priorité reste au moins 3 s si aucune plus urgente n'apparaît
 const STICKY_M := 400.0         # bonus de distance (m) du candidat déjà en place
@@ -104,7 +106,7 @@ func candidates() -> Array:
 		var pct := int(round(100.0 * bs.boss_hp_frac()))
 		out.append(_mk("boss", "boss:%d" % bb, 6, Vector2(city.b_cx[bb], city.b_cz[bb]), bb, city.b_h[bb] * 0.85,
 				clampf(0.35 * maxf(city.b_w[bb], city.b_d[bb]), 14.0, 40.0), 2, 1.0,
-				"RASEZ LE FOYER", "%s%d %% DE SOLIDITÉ · %d INFECTÉ%s DEDANS" % [head, pct, inside, "S" if inside > 1 else ""]))
+				Lang.t("RASEZ LE FOYER"), Lang.n("%s%d %% DE SOLIDITÉ · %d INFECTÉ DEDANS", "%s%d %% DE SOLIDITÉ · %d INFECTÉS DEDANS", inside) % [head, pct, inside]))
 	for b in bs.threatened_list():
 		var adv: String = bs.advice(b)
 		var occ: int = bs.occ[b]
@@ -113,7 +115,7 @@ func candidates() -> Array:
 			"raze":
 				var inf: int = bs.zin[b]
 				out.append(_mk("raze", "raze:%d" % b, 5, cp, b, city.b_h[b] * 0.85, clampf(0.35 * maxf(city.b_w[b], city.b_d[b]), 10.0, 30.0), 2, 1.0,
-						"RASEZ L'IMMEUBLE", "PERDU · %d INFECTÉ%s DEDANS · %d HAB." % [inf, "S" if inf > 1 else "", occ]))
+						Lang.t("RASEZ L'IMMEUBLE"), Lang.n("PERDU · %d INFECTÉ DEDANS · %d HAB.", "PERDU · %d INFECTÉS DEDANS · %d HAB.", inf) % [inf, occ]))
 			"siege", "open":
 				var f: float = clampf(bs.siege[b] / maxf(bs.door_hp[b], 1.0), 0.0, 1.0)
 				var forced: bool = adv == "open"
@@ -121,35 +123,35 @@ func candidates() -> Array:
 					continue                                # la porte vient d'être touchée : pas encore une urgence
 				var urgent: bool = forced or f >= DOOR_URGENT
 				out.append(_mk("door", "door:%d" % b, 3 if urgent else 2, door_pos(b), b, 0.0, 22.0, 0, 1.0,
-						"PORTE FORCÉE" if forced else "DÉFENDEZ LA PORTE",
-						"ABATTEZ LES INFECTÉS À L'ENTRÉE · %d HAB." % occ if forced else "PORTE ATTAQUÉE %d %% · %d HAB." % [int(round(100.0 * f)), occ]))
+						Lang.t("PORTE FORCÉE") if forced else Lang.t("DÉFENDEZ LA PORTE"),
+						Lang.t("ABATTEZ LES INFECTÉS À L'ENTRÉE · %d HAB.") % occ if forced else Lang.t("PORTE ATTAQUÉE %d %% · %d HAB.") % [int(round(100.0 * f)), occ]))
 			"defend":
 				out.append(_mk("defend", "defend:%d" % b, 2, door_pos(b), b, 0.0, 26.0, 0, 0.8,
-						"IMMEUBLE INFESTÉ", "NE RASEZ PAS · TENEZ LA RUE · %d HAB." % occ))
+						Lang.t("IMMEUBLE INFESTÉ"), Lang.t("NE RASEZ PAS · TENEZ LA RUE · %d HAB.") % occ))
 	var st: Dictionary = ctx.crowd.street_threat()
 	if not st.is_empty():
 		var near: bool = float(st["dist"]) <= STREET_NOW_M
 		var n: int = int(st["civ"])
 		var prot: bool = int(st.get("prot", n)) > 0               # civils à protéger menacés (sinon : seulement des civils des rues)
 		out.append(_mk("street", "street", (4 if near else 2) if prot else 1, st["pos"], -1, 0.0, 24.0, 0, (1.0 if near else 0.7) if prot else 0.5,
-				"TIREZ SUR LES INFECTÉS", "%d CIVIL%s POURSUIVI%s" % [n, "S" if n > 1 else "", "S" if n > 1 else ""]))
+				Lang.t("TIREZ SUR LES INFECTÉS"), Lang.n("%d CIVIL POURSUIVI", "%d CIVILS POURSUIVIS", n) % n))
 	var sp: Dictionary = _nearest_special()
 	if not sp.is_empty():
 		out.append(sp)
 	if ctx.objectives != null:
 		for m in ctx.objectives.markers():
 			var tp := str(m["type"])
-			var title := "OBJECTIF"
+			var title := Lang.t("OBJECTIF")
 			var w := -1
 			match tp:
 				"hold":
-					title = "DÉFENDEZ L'IMMEUBLE"
+					title = Lang.t("DÉFENDEZ L'IMMEUBLE")
 					w = 0
 				"evac":
-					title = "COUVREZ L'ÉVACUATION"
+					title = Lang.t("COUVREZ L'ÉVACUATION")
 					w = 0
 				"intercept":
-					title = "INTERCEPTEZ LE GROUPE"
+					title = Lang.t("INTERCEPTEZ LE GROUPE")
 					w = 1
 			var bi: int = int(m["b"])
 			out.append(_mk("objective", "obj:%s" % str(m["title"]), 1, m["pos"], bi, 0.0, maxf(float(m["radius"]) * 0.5, 30.0), w, 0.5,
@@ -186,21 +188,21 @@ func _nearest_special() -> Dictionary:
 			best = z
 	if best == null:
 		return {}
-	var title := "ABATTEZ L'INFECTÉ SPÉCIAL"
+	var title := Lang.t("ABATTEZ L'INFECTÉ SPÉCIAL")
 	var hint := ""
 	var w := -1
 	match int(best.ztype):
 		cr.ZT_COLOSSUS:
-			title = "ABATTEZ LE COLOSSE"
-			hint = "BLINDÉ : IL FAUT LE 105 MM"
+			title = Lang.t("ABATTEZ LE COLOSSE")
+			hint = Lang.t("BLINDÉ : IL FAUT LE 105 MM")
 			w = 2
 		cr.ZT_SCREAMER:
-			title = "ABATTEZ LE HURLEUR"
-			hint = "SES HURLEMENTS ACCÉLÈRENT LES INFECTÉS"
+			title = Lang.t("ABATTEZ LE HURLEUR")
+			hint = Lang.t("SES HURLEMENTS ACCÉLÈRENT LES INFECTÉS")
 			w = 0
 		cr.ZT_ALPHA:
-			title = "ABATTEZ L'ALPHA"
-			hint = "IL CONDUIT UNE MEUTE"
+			title = Lang.t("ABATTEZ L'ALPHA")
+			hint = Lang.t("IL CONDUIT UNE MEUTE")
 			w = 1
 	return _mk("special", "special:%d" % best.id, 3, best.pos, -1, 0.0, 20.0, w, 0.8, title, hint)
 
