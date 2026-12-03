@@ -116,6 +116,11 @@ static func name_of(c: String = "") -> String:
 	return str(NAMES.get(code if c == "" else c, c))
 
 
+## Met un nom en minuscules au milieu d'une phrase (« difficulté vétéran ») — sauf en allemand, où les noms gardent leur majuscule.
+static func lower(s: String) -> String:
+	return s if code == "de" else s.to_lower()
+
+
 # ---------------------------------------------------------------- textes
 
 ## Traduction d'un texte français (le texte lui-même en français, ou sans traduction).

@@ -8,6 +8,7 @@ extends Node3D
 ##   --export-check (contrôle d'un export : données, sons et shaders présents dans le paquet ; quitte avec le code 0 si tout y est)
 ##   --profile=chemin.json (profil du joueur ailleurs que dans user://profile.json)  --noprofile (profil neuf, jamais sauvegardé ;
 ##   c'est aussi le cas avec --autopilot, sauf si --profile est donné)
+##   --lang=fr|en|es|ru|de (langue du jeu)  --noupdate (aucune recherche de mise à jour sur GitHub ; elle n'a lieu que dans un jeu exporté)
 
 const Lang := preload("res://scripts/core/lang.gd")
 const Ctx := preload("res://scripts/ctx.gd")
@@ -39,6 +40,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const AutoPilot := preload("res://scripts/dev/autopilot.gd")
 const POST_SHADER := preload("res://shaders/thermal_post.gdshader")
 const ExportCheck := preload("res://scripts/dev/export_check.gd")
+const Updater := preload("res://scripts/meta/updater.gd")
 
 var ctx
 var cam: Camera3D
@@ -246,6 +248,7 @@ func _ready() -> void:
 	apply_cosmetics()
 	_apply_atmosphere()
 	screens.show_briefing()
+	Updater.startup(ctx.profile, args)       # recherche d'une nouvelle version sur GitHub (jeu exporté seulement : voir Updater.network_allowed)
 	if args.has("autopilot"):
 		autopilot = AutoPilot.new()
 		autopilot.setup(self, args)

@@ -21,7 +21,7 @@ var owned: Array = []                      # cosmétiques achetés
 var equipped: Dictionary = {}              # emplacement -> id
 var stats: Dictionary = {}
 var missions: Dictionary = {}              # id de mission -> {plays, wins, best_score, best_rating, stars_done, best_stars, best_diff}
-var settings: Dictionary = {}              # choix à reprendre au prochain lancement : sector (id), difficulty (id), picked (présent et vrai si le niveau a été choisi par le joueur), text (taille du texte : 0 à 2)
+var settings: Dictionary = {}              # choix à reprendre au prochain lancement : sector (id), difficulty (id), picked (présent et vrai si le niveau a été choisi par le joueur), text (taille du texte : 0 à 2), lang (code de langue), update_check (faux : pas de recherche de mise à jour au lancement)
 var daily: Dictionary = {}                 # défi du jour : last_win, streak, best_streak, plays, wins, today, board
 var endless: Dictionary = {}               # Nuit blanche : id de secteur -> {plays, best_score, best_waves, best_time}
 var load_error := ""
@@ -154,6 +154,8 @@ func from_dict(d: Dictionary) -> void:
 			settings["text"] = clampi(int(se["text"]), 0, 2)     # taille du texte de l'écran de jeu (touche T) : 0 normal, 1 grand, 2 très grand
 		if Lang.CODES.has(str(se.get("lang", ""))):
 			settings["lang"] = str(se["lang"])                   # langue du jeu : voir scripts/core/lang.gd
+		if se.has("update_check"):
+			settings["update_check"] = bool(se["update_check"])  # recherche d'une mise à jour au lancement (oui par défaut) : voir scripts/meta/updater.gd
 
 
 ## Charge le fichier. Retourne vrai si un profil a été lu ; un fichier corrompu est mis de côté (.bad).

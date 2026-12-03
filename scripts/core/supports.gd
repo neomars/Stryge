@@ -167,7 +167,7 @@ func request(id: String, at: Vector2) -> String:
 	calls += 1
 	if ctx.score != null:
 		ctx.score.on_support(id)
-	ctx.say("sup_" + id, ctx.director.where_params(at), Lang.t("Nocturne 2-1 : %s demandé.") % str(_by_id[id]["name"]).to_lower(), "info")
+	ctx.say("sup_" + id, ctx.director.where_params(at), Lang.t("Nocturne 2-1 : %s demandé.") % Lang.lower(str(_by_id[id]["name"])), "info")
 	return ""
 
 

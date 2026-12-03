@@ -214,7 +214,7 @@ func _special(zt_id: String, count: int, r_min: float, r_max: float) -> void:
 	var zt: int = ctx.crowd.ZT_IDS.find(zt_id)
 	if zt <= 0:
 		return
-	var name_fr: String = str(ctx.zombie_types.get(zt_id, {}).get("name", zt_id)).to_lower()
+	var name_fr: String = Lang.lower(str(ctx.zombie_types.get(zt_id, {}).get("name", zt_id)))
 	for i in count:
 		var p = ctx.crowd.spawn_special(zt, ctx.gunship.center, r_min, r_max)
 		if p == null:
@@ -561,7 +561,7 @@ func zombie_killed(n: int, runner: bool = false, points: int = 0, ztype: int = 0
 			ctx.score.on_zombie_killed(runner, false, points, ztype)
 	if ztype > 0:
 		var id: String = ctx.crowd.ZT_IDS[ztype]
-		var nm: String = str(ctx.zombie_types.get(id, {}).get("name", id)).to_lower()
+		var nm: String = Lang.lower(str(ctx.zombie_types.get(id, {}).get("name", id)))
 		ctx.say(id + "_down", {}, Lang.t("Nocturne 2-1 : %s neutralisé.") % nm, "good")
 	if t - _last_kill_msg > 14.0:
 		_last_kill_msg = t
@@ -642,7 +642,7 @@ func _start_boss() -> void:
 	var p := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
 	var what := Lang.t("un immeuble")
 	if boss_name != "":
-		what = "%s (%s)" % [boss_name, str(site.get("label", "")).to_lower()]
+		what = "%s (%s)" % [boss_name, Lang.lower(str(site.get("label", "")))]
 	ctx.say("boss_start", _where(p, {"n": zn}),
 			Lang.t("Base : foyer d'infection ! %s est tombé, %d infectés en sortent, %s. Rasez-le au 105 mm : sans cela, le secteur est perdu.") % [what, zn, where_fr(p)], "alert")
 

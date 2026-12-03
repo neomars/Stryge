@@ -8,6 +8,8 @@ const CampaignView := preload("res://scripts/ui/campaign_view.gd")
 const MutatorsView := preload("res://scripts/ui/mutators_view.gd")
 const ModesView := preload("res://scripts/ui/modes_view.gd")
 const LangView := preload("res://scripts/ui/lang_view.gd")
+const UpdateView := preload("res://scripts/ui/update_view.gd")
+const Updater := preload("res://scripts/meta/updater.gd")
 const Campaign := preload("res://scripts/meta/campaign.gd")
 const Mutators := preload("res://scripts/meta/mutators.gd")
 const Daily := preload("res://scripts/meta/daily.gd")
@@ -16,7 +18,7 @@ var ctx
 var game
 var root: Control
 var current: Control = null
-var mode := ""                # briefing | hangar | campaign | mutators | modes | lang | debrief | "" (aucun écran)
+var mode := ""                # briefing | hangar | campaign | mutators | modes | lang | update | debrief | "" (aucun écran)
 var _pages: Array = []        # pages du débriefing (Control)
 var _tabs: Array = []         # boutons d'onglet
 var _page := 0
@@ -29,6 +31,8 @@ var _modes = null
 var _modes_back := "briefing" # écran d'où la page des modes de jeu a été ouverte
 var _lang_view = null
 var _lang_back := "briefing"  # écran d'où le choix de la langue a été ouvert
+var _update_view = null
+var _update_btn: Button = null  # bouton « Version / Mise à jour » du briefing (mis à jour quand l'Updater change d'état)
 var _last_res: Dictionary = {}
 
 
@@ -40,6 +44,7 @@ func setup(p_ctx, p_game, layer: CanvasLayer) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.make_theme()
 	layer.add_child(root)
+	_hook_updater()
 
 
 func is_open() -> bool:
@@ -92,6 +97,7 @@ func _frame(width: float, dim: float = 0.66) -> VBoxContainer:
 	v.add_theme_constant_override("separation", 6)
 	pc.add_child(v)
 	current = bg
+	_fit_panel(pc)                  # un texte plus long qu'en français (allemand, russe) ne doit jamais couper un panneau
 	return v
 
 
@@ -134,6 +140,12 @@ func handle_key(ev: InputEventKey) -> bool:
 			elif _lang_view != null:
 				_lang_view.handle_key(ev)
 			return true
+		"update":
+			if ev.keycode == KEY_ESCAPE or ev.keycode == KEY_G:
+				close_update()
+			elif _update_view != null:
+				_update_view.handle_key(ev)
+			return true
 		"briefing":
 			match ev.keycode:
 				KEY_ENTER, KEY_KP_ENTER:
@@ -153,6 +165,9 @@ func handle_key(ev: InputEventKey) -> bool:
 					return true
 				KEY_L:
 					open_lang("briefing")
+					return true
+				KEY_G:
+					open_update()
 					return true
 				KEY_UP:
 					_step_difficulty(1)
@@ -211,7 +226,7 @@ func show_debrief(res: Dictionary) -> void:
 	var lvl: Dictionary = ctx.profile.defs.level(str(res.get("difficulty", "")))
 	var why := str(res["reason"]) if (gmode == "campaign" or not won) else ""
 	if not lvl.is_empty():
-		why += ("   ·   " if why != "" else "") + Lang.t("difficulté %s") % str(lvl["name"]).to_lower()
+		why += ("   ·   " if why != "" else "") + Lang.t("difficulté %s") % Lang.lower(str(lvl["name"]))
 	if gmode == "daily" and str(res.get("date", "")) != "":
 		why += "   ·   %s" % UiKit.date_fr(str(res["date"]))
 	var muts_res: Array = res.get("mutators", [])
@@ -600,7 +615,7 @@ func _page_progress(res: Dictionary) -> Control:
 			var sl := ""
 			for sd in defs.slots:
 				if str(sd["id"]) == str(c["slot"]):
-					sl = str(sd["name"]).to_lower()
+					sl = Lang.lower(str(sd["name"]))
 			right.add_child(UiKit.label("%s  (%s)" % [c["name"], sl], 14, UiKit.GOOD))
 	return page
 
@@ -844,7 +859,6 @@ func show_briefing() -> void:
 	var go := UiKit.button(go_txt, Callable(game, "start_mission"), 340.0)
 	bar.add_child(go)
 	go.grab_focus()
-	_fit_panel(v.get_parent())
 
 
 ## Le briefing est le panneau le plus haut : selon la longueur du texte du secteur (cinq lignes à La Défense), il dépasse la
@@ -918,14 +932,74 @@ func close_lang() -> void:
 		show_briefing()
 
 
-## Titre centré d'un écran, avec à droite le bouton qui ouvre le choix de la langue (il porte le nom de la langue en cours).
+func open_update() -> void:
+	if game.state != "briefing":
+		return
+	var v := _frame(720.0, 0.80)
+	mode = "update"
+	_update_view = UpdateView.new()
+	_update_view.setup(self, ctx)
+	_update_view.build(v)
+	_hook_updater()
+
+
+func close_update() -> void:
+	if _update_view != null:
+		_update_view.close()
+	_update_view = null
+	show_briefing()
+
+
+## Abonne le briefing aux changements de l'Updater (une recherche qui finit, un téléchargement qui avance) : son bouton se met à jour tout seul.
+func _hook_updater() -> void:
+	var u = Updater.inst
+	if u != null and is_instance_valid(u) and not u.changed.is_connected(_on_update_changed):
+		u.changed.connect(_on_update_changed)
+
+
+func _on_update_changed() -> void:
+	if _update_btn != null and is_instance_valid(_update_btn):
+		_style_update_btn()
+
+
+## Texte et couleur du bouton de mise à jour : le numéro du jeu, ou la nouvelle version quand il y en a une.
+func _style_update_btn() -> void:
+	var u = Updater.inst
+	var st: String = str(u.state) if (u != null and is_instance_valid(u)) else Updater.IDLE
+	var txt := Lang.t("Version %s   (G)") % Updater.current_version()
+	var col := UiKit.DIM
+	if st == Updater.AVAILABLE:
+		txt = Lang.t("Mise à jour %s disponible   (G)") % str(u.latest.get("version", ""))
+		col = UiKit.GOLD
+	elif st == Updater.DOWNLOADING or st == Updater.VERIFYING:
+		txt = Lang.t("Téléchargement   %d %%   (G)") % int(round(float(u.progress) * 100.0))
+		col = UiKit.GOLD
+	elif st == Updater.READY:
+		txt = Lang.t("Mise à jour prête   (G)")
+		col = UiKit.GOOD
+	_update_btn.text = txt
+	_update_btn.add_theme_color_override("font_color", col)
+	_update_btn.add_theme_color_override("font_hover_color", col)
+
+
+## Titre centré d'un écran, avec à droite le bouton qui ouvre le choix de la langue (il porte le nom de la langue en cours) et, au
+## briefing seulement, à gauche le bouton de mise à jour (numéro du jeu, ou nouvelle version disponible).
 func _head_row(v: VBoxContainer, title: Label, from: String) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 0)
 	v.add_child(h)
-	var l := Control.new()
+	var l := HBoxContainer.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
+	_update_btn = null
+	if from == "briefing":
+		_update_btn = Button.new()
+		_update_btn.focus_mode = Control.FOCUS_NONE
+		_update_btn.custom_minimum_size = Vector2(150, 30)
+		_update_btn.add_theme_font_size_override("font_size", 14)
+		_update_btn.pressed.connect(open_update)
+		l.add_child(_update_btn)
+		_style_update_btn()
 	h.add_child(title)
 	var r := HBoxContainer.new()
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL

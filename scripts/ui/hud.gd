@@ -24,6 +24,7 @@ const TEXT_DEFAULT := 1
 ## Nom court de chaque priorité (flèche en bord d'écran, carte).
 const PRIO_SHORT := {"boss": "FOYER", "raze": "RASER", "door": "PORTE", "defend": "IMMEUBLE", "street": "RUE", "special": "SPÉCIAL", "objective": "OBJECTIF"}   # i18n
 const LOSS_SHOW_S := 7.0
+const HELP_TEXT_W := 850.0       # largeur (en unités de base) des conseils de l'aide : au-delà, le texte passe à la ligne
 const LOSS_TXT := {      # i18n
 	"inside": ["dévorés dans un immeuble", "Les infectés sont à l'intérieur : ne rasez que si l'immeuble est perdu."],
 	"street": ["dévorés dans la rue", "Abattez les infectés près des civils qui fuient."],
@@ -2086,13 +2087,20 @@ func _draw_help(sz: Vector2) -> void:
 		tips.append(Lang.t("Un anneau doré sur la carte marque un lieu stratégique (hôpital, clinique, commissariat, mairie) : ses civils comptent double."))
 	if ctx.director.boss_state != "none":
 		tips.append(Lang.t("Le foyer d'infection éclôt en pleine nuit : 50 infectés en sortent. Rasez-le au 105 mm avant l'aube, sinon le secteur est perdu."))
-	# mise en page en unités de base (texte « normal »), puis réduite si besoin pour tenir dans l'écran
-	var base_h := 72.0 + (rows.size() - 1) * 22.0 + 34.0 + tips.size() * 20.0
-	var base_w := 700.0
+	# mise en page en unités de base (texte « normal »), puis réduite si besoin pour tenir dans l'écran ; les conseils longs (allemand,
+	# russe) passent à la ligne au lieu de déborder du cadre
 	var save_ts := ts
+	ts = 1.0
+	var lines: Array = []                       # [texte, en orange ?]
+	for i in tips.size():
+		for ln in _wrap_lines(str(tips[i]), 14.0, HELP_TEXT_W):
+			lines.append([ln, i == 2])
+	ts = save_ts
+	var base_h := 72.0 + (rows.size() - 1) * 22.0 + 34.0 + lines.size() * 20.0
+	var base_w := HELP_TEXT_W + 50.0
 	ts = minf(save_ts, minf((sz.y - 24.0) / base_h, (sz.x - 24.0) / base_w))
 	var h := base_h * ts
-	var o := Vector2(sz.x * 0.5 - 340.0 * ts, maxf((sz.y - h) * 0.5 + 30.0 * ts, 36.0 * ts))
+	var o := Vector2(sz.x * 0.5 - (base_w * 0.5 - 20.0) * ts, maxf((sz.y - h) * 0.5 + 30.0 * ts, 36.0 * ts))
 	draw_rect(Rect2(o - Vector2(20.0, 30.0) * ts, Vector2(base_w, base_h) * ts), C_BG)
 	_txt(o, Lang.t("COMMANDES"), 18)
 	for i in rows.size():
@@ -2101,9 +2109,29 @@ func _draw_help(sz: Vector2) -> void:
 		_txt(Vector2(o.x + 160.0 * ts, y), rows[i][1], 15, ink_main)
 	var ty := o.y + (30.0 + rows.size() * 22.0 + 14.0) * ts
 	_txt(Vector2(o.x, ty), Lang.t("QUOI FAIRE, ET QUAND RASER UN IMMEUBLE"), 18)
-	for i in tips.size():
-		_txt(Vector2(o.x, ty + (26.0 + i * 20.0) * ts), str(tips[i]), 14, ink_siege if (i == 2) else ink_main)
+	for i in lines.size():
+		_txt(Vector2(o.x, ty + (26.0 + i * 20.0) * ts), str(lines[i][0]), 14, ink_siege if bool(lines[i][1]) else ink_main)
 	ts = save_ts
+
+
+## Coupe `s` en lignes de maxw pixels au plus (mesurées à la taille de texte en vigueur) ; l'indentation du début est gardée et les
+## lignes suivantes sont décalées de deux espaces.
+func _wrap_lines(s: String, fs: float, maxw: float) -> Array:
+	var lead := s.length() - s.lstrip(" ").length()
+	var pad := " ".repeat(lead)
+	var out: Array = []
+	var line := ""
+	for wd in s.strip_edges(true, false).split(" ", false):
+		var t: String = wd if line == "" else line + " " + wd
+		if line != "" and _w(pad + t, fs) > maxw:
+			out.append(pad + line)
+			pad = " ".repeat(lead + 2)
+			line = wd
+		else:
+			line = t
+	if line != "":
+		out.append(pad + line)
+	return out
 
 
 func _draw_pause(sz: Vector2) -> void:

@@ -30,6 +30,7 @@ const Daily := preload("res://scripts/meta/daily.gd")
 const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Lang := preload("res://scripts/core/lang.gd")
+const Updater := preload("res://scripts/meta/updater.gd")
 
 var failures := 0
 var n_bots := 4
@@ -5295,6 +5296,12 @@ func _test_lot11() -> void:
 	_lot11_plurals()
 	_lot11_data()
 	_lot11_format()
+	Lang.use("fr")
+	print("# lot 11 : mise à jour depuis les Releases GitHub")
+	_lot11_versions()
+	_lot11_release()
+	_lot11_files()
+	_lot11_updater()
 	Lang.use("fr")                                  # les autres essais se déroulent en français
 
 
@@ -5455,3 +5462,191 @@ func _lot11_format() -> void:
 			"anglais : 11th, 12th, 13th mais 21st, 22nd, 23rd")
 	Lang.use("fr")
 	_check(Lang.date("2026-12-01") == "1er décembre 2026", "français : le premier du mois s'écrit « 1er »")
+
+
+# ---------------------------------------------------------------- lot 11 : mise à jour depuis GitHub (sans réseau : réponses fabriquées)
+
+func _lot11_versions() -> void:
+	var table := [
+		["1.2.0", "1.2.0", 0], ["v1.2.0", "V1.2.0", 0], ["1.3", "1.3.0", 0], ["1.10.0", "1.9.9", 1], ["1.2.0", "1.10.0", -1], ["2", "1.99.99", 1],
+		["V2", "v1.9", 1], ["1.4.0-beta1", "1.4.0", -1], ["1.4.0", "1.4.0-rc1", 1], ["1.4.0-beta2", "1.4.0-beta10", -1], ["1.4.0-rc1", "1.4.0-beta9", 1],
+		["1.4.0+build5", "1.4.0", 0], ["v1.2.0.1", "1.2.0", 1], ["1.0.0", "0.9.9", 1], ["abc", "1.0", -1], ["", "1.0", -1], ["abc", "def", 0],
+	]
+	var bad := 0
+	for c in table:
+		var r := Updater.compare(str(c[0]), str(c[1]))
+		var back := Updater.compare(str(c[1]), str(c[0]))
+		if r != int(c[2]) or back != -int(c[2]):
+			bad += 1
+			print("    compare(%s, %s) = %d (attendu %d), à l'envers %d" % [c[0], c[1], r, c[2], back])
+	_check(bad == 0, "comparaison de numéros : 1.10 > 1.9, 1.3 = 1.3.0, -beta1 < sans suffixe, beta2 < beta10, « v » et « V » sans effet (%d cas)" % table.size())
+	var pv := Updater.parse_version("v1.4.0-beta1")
+	_check(bool(pv["ok"]) and pv["nums"] == [1, 4, 0] and str(pv["pre"]) == "beta1", "numéro « v1.4.0-beta1 » : 1, 4, 0 et suffixe beta1")
+	pv = Updater.parse_version("V2")
+	_check(bool(pv["ok"]) and pv["nums"] == [2] and str(pv["pre"]) == "", "numéro « V2 » : un seul nombre")
+	pv = Updater.parse_version("1.2.3+meta")
+	_check(bool(pv["ok"]) and pv["nums"] == [1, 2, 3] and str(pv["pre"]) == "", "les métadonnées après « + » sont ignorées")
+	_check(not bool(Updater.parse_version("nightly")["ok"]) and not bool(Updater.parse_version("")["ok"]) and not bool(Updater.parse_version("v")["ok"]), "un texte sans numéro n'est pas une version")
+	_check(Updater.current_version() == str(ProjectSettings.get_setting("application/config/version", "")) and bool(Updater.parse_version(Updater.current_version())["ok"]),
+			"le numéro du jeu (%s) est lisible" % Updater.current_version())
+
+
+## Réponse de l'API de GitHub fabriquée (même forme que la vraie : voir api.github.com/repos/neomars/Stryge/releases/latest).
+func _lot11_fake_release(tag: String, over: Dictionary = {}) -> Dictionary:
+	var v := tag.substr(1) if (tag.begins_with("v") or tag.begins_with("V")) else tag
+	var base := "https://github.com/neomars/Stryge/releases/download/%s/" % tag
+	var rel := {"tag_name": tag, "name": "Version %s" % v, "draft": false, "prerelease": false, "published_at": "2026-12-03T10:26:56Z",
+			"html_url": "https://github.com/neomars/Stryge/releases/tag/%s" % tag,
+			"assets": [
+				{"name": "LICENSE", "size": 1073, "browser_download_url": base + "LICENSE", "digest": "sha256:" + "a".repeat(64)},
+				{"name": "SHA256SUMS.txt", "size": 286, "browser_download_url": base + "SHA256SUMS.txt"},
+				{"name": "Stryge-%s-macos-universal.dmg" % v, "size": 78206049, "browser_download_url": base + "Stryge-%s-macos-universal.dmg" % v, "digest": "sha256:" + "B".repeat(64)},
+				{"name": "Stryge-%s-windows-x86_64.exe" % v, "size": 125347480, "browser_download_url": base + "Stryge-%s-windows-x86_64.exe" % v, "digest": "sha256:" + "c".repeat(64)},
+				{"name": "stryge_%s_amd64.deb" % v, "size": 32465044, "browser_download_url": base + "stryge_%s_amd64.deb" % v},
+			]}
+	for k in over:
+		rel[k] = over[k]
+	return rel
+
+
+func _lot11_release() -> void:
+	var info := Updater.parse_release(_lot11_fake_release("v1.3.0"))
+	_check(bool(info["ok"]) and str(info["tag"]) == "v1.3.0" and str(info["version"]) == "1.3.0" and str(info["title"]) == "Version 1.3.0" and str(info["date"]) == "2026-12-03"
+			and (info["assets"] as Array).size() == 5 and str(info["page"]) == "https://github.com/neomars/Stryge/releases/tag/v1.3.0",
+			"Release lue : étiquette, numéro, titre, date, page et cinq fichiers")
+	_check(str(Updater.parse_release(_lot11_fake_release("V2"))["version"]) == "2", "étiquette « V2 » : numéro 2")
+	_check(bool(Updater.parse_release(_lot11_fake_release("v1.3.0", {"draft": true}))["skip"]) and bool(Updater.parse_release(_lot11_fake_release("v1.3.0", {"prerelease": true}))["skip"]),
+			"un brouillon ou une préversion n'est jamais proposé")
+	var nonum := Updater.parse_release(_lot11_fake_release("nightly"))
+	_check(not bool(nonum["ok"]) and not bool(nonum["skip"]), "une étiquette sans numéro est refusée")
+	_check(str(Updater.parse_release(_lot11_fake_release("v1.3.0", {"html_url": "https://evil.example/x"}))["page"]) == Updater.PAGE_URL, "une page hors du dépôt est remplacée par la page des versions")
+	var assets: Array = info["assets"]
+	var want := {"windows": "Stryge-1.3.0-windows-x86_64.exe", "linux": "stryge_1.3.0_amd64.deb", "macos": "Stryge-1.3.0-macos-universal.dmg"}
+	for pl in want:
+		_check(str(Updater.pick_asset(assets, pl, "1.3.0").get("name", "")) == str(want[pl]), "[%s] le fichier choisi est %s" % [pl, want[pl]])
+	_check(Updater.pick_asset(assets, "web", "1.3.0").is_empty() and Updater.pick_asset(assets, "", "1.3.0").is_empty(), "aucun fichier pour une plateforme inconnue")
+	var foreign := _lot11_fake_release("v1.3.0")
+	for a in foreign["assets"]:
+		a["browser_download_url"] = str(a["browser_download_url"]).replace("https://github.com/neomars/Stryge/", "https://evil.example/")
+	_check(Updater.pick_asset(Updater.parse_release(foreign)["assets"], "windows", "1.3.0").is_empty(), "un fichier hors des Releases du dépôt n'est jamais choisi")
+	_check(Updater.valid_url("https://github.com/neomars/Stryge/releases/download/v1/x.exe") and not Updater.valid_url("http://github.com/neomars/Stryge/releases/download/v1/x.exe")
+			and not Updater.valid_url("https://github.com/autre/Stryge/releases/download/v1/x.exe"), "seules les adresses de fichiers de ce dépôt, en HTTPS, sont acceptées")
+
+
+func _lot11_files() -> void:
+	var hexa := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"          # SHA-256 de « abc »
+	_check(Updater.is_hex64(hexa) and not Updater.is_hex64(hexa.to_upper()) and not Updater.is_hex64(hexa.substr(1)) and not Updater.is_hex64("g".repeat(64)), "empreinte : 64 chiffres hexadécimaux minuscules")
+	_check(Updater.digest_of({"digest": "sha256:" + hexa.to_upper()}) == hexa and Updater.digest_of({"digest": hexa}) == hexa, "l'empreinte de l'API est lue (préfixe sha256:, majuscules ou minuscules)")
+	_check(Updater.digest_of({}) == "" and Updater.digest_of({"digest": "md5:abcd"}) == "" and Updater.digest_of({"digest": null}) == "", "sans empreinte lisible, chaîne vide")
+	var sums := hexa + "  Stryge-1.3.0-windows-x86_64.exe\r\n" + hexa.to_upper() + " *stryge_1.3.0_amd64.deb\n\nn'importe quoi\n" + "0".repeat(10) + "  court.txt\n"
+	var parsed := Updater.parse_sums(sums)
+	_check(parsed.size() == 2 and str(parsed.get("Stryge-1.3.0-windows-x86_64.exe", "")) == hexa and str(parsed.get("stryge_1.3.0_amd64.deb", "")) == hexa,
+			"SHA256SUMS.txt : deux entrées (fin de ligne Windows, marque *, majuscules) et les lignes mal formées ignorées")
+	var path := "user://pnc_test_update_abc.bin"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("abc")
+	f.close()
+	var g := ProjectSettings.globalize_path(path)
+	_check(Updater.verify_file(g, hexa) and Updater.verify_file(g, hexa.to_upper()), "un fichier dont le SHA-256 est le bon est accepté")
+	_check(not Updater.verify_file(g, "0".repeat(64)) and not Updater.verify_file(g, "pas une empreinte") and not Updater.verify_file(g + ".absent", hexa), "mauvaise empreinte, empreinte illisible ou fichier absent : refusé")
+	DirAccess.remove_absolute(g)
+	# remplacement du fichier du jeu (Windows) : l'ancien devient .old, le nouveau prend sa place ; au moindre échec l'ancien revient
+	var exe := ProjectSettings.globalize_path("user://pnc_test_update_game.exe")
+	var neu := ProjectSettings.globalize_path("user://pnc_test_update_new.part")
+	for fn in [exe, exe + ".old", neu]:
+		DirAccess.remove_absolute(fn)
+	var w := FileAccess.open(exe, FileAccess.WRITE)
+	w.store_string("ancien")
+	w.close()
+	w = FileAccess.open(neu, FileAccess.WRITE)
+	w.store_string("nouveau")
+	w.close()
+	_check(Updater.swap_files(exe, neu) == OK, "remplacement du fichier du jeu : réussi")
+	_check(FileAccess.get_file_as_string(exe) == "nouveau" and FileAccess.get_file_as_string(exe + ".old") == "ancien" and not FileAccess.file_exists(neu),
+			"le nouveau fichier porte le nom du jeu, l'ancien est gardé en .old")
+	var w2 := FileAccess.open(neu, FileAccess.WRITE)
+	w2.store_string("encore plus récent")
+	w2.close()
+	_check(Updater.swap_files(exe, neu) == OK and FileAccess.get_file_as_string(exe) == "encore plus récent" and FileAccess.get_file_as_string(exe + ".old") == "nouveau",
+			"un .old laissé par une mise à jour précédente est remplacé")
+	_check(Updater.swap_files(exe, neu + ".absent") != OK and FileAccess.get_file_as_string(exe) == "encore plus récent",
+			"nouveau fichier introuvable : échec, et le fichier du jeu est remis tel quel")
+	for fn in [exe, exe + ".old", neu]:
+		DirAccess.remove_absolute(fn)
+
+
+func _lot11_updater() -> void:
+	Lang.use("fr")
+	var u = Updater.new()
+	u.current = "1.2.0"
+	u.plat = "windows"
+	_check(u.state == Updater.IDLE and u.plat == "windows" and u.latest.is_empty(), "l'Updater neuf n'a rien fait")
+	u.apply_release(_lot11_fake_release("v1.3.0"))
+	_check(u.state == Updater.AVAILABLE and str(u.latest["version"]) == "1.3.0" and str(u.asset.get("name", "")) == "Stryge-1.3.0-windows-x86_64.exe",
+			"version 1.3.0 publiée, 1.2.0 installée : mise à jour proposée avec le fichier Windows")
+	u.apply_release(_lot11_fake_release("v1.2.0"))
+	_check(u.state == Updater.UP_TO_DATE, "même version : le jeu est à jour")
+	u.apply_release(_lot11_fake_release("v1.1.0"))
+	_check(u.state == Updater.UP_TO_DATE, "Release plus ancienne : le jeu est à jour (jamais de retour en arrière)")
+	u.apply_release(_lot11_fake_release("V2"))
+	_check(u.state == Updater.AVAILABLE and str(u.latest["version"]) == "2", "étiquette V2 : proposée")
+	u.apply_release(_lot11_fake_release("v1.3.0", {"prerelease": true}))
+	_check(u.state == Updater.UP_TO_DATE and u.latest.is_empty(), "une préversion n'est pas proposée")
+	u.apply_release(_lot11_fake_release("nightly"))
+	_check(u.state == Updater.FAILED and str(u.error) == "La réponse de GitHub est illisible." and u.stage == "check", "étiquette illisible : échec expliqué")
+	u.current = "1.4.0-beta1"
+	u.apply_release(_lot11_fake_release("v1.4.0"))
+	_check(u.state == Updater.AVAILABLE, "la version finale est proposée à qui a la préversion")
+	u.current = "1.2.0"
+	# réponses de l'API
+	u.handle_check(200, JSON.stringify(_lot11_fake_release("v1.3.0")))
+	_check(u.state == Updater.AVAILABLE, "réponse 200 : lue")
+	u.handle_check(404, "")
+	_check(u.state == Updater.FAILED and str(u.error) == "Aucune version n'est publiée pour l'instant.", "réponse 404 : aucune version publiée")
+	u.handle_check(403, "")
+	_check(u.state == Updater.FAILED and str(u.error).begins_with("Limite de requêtes"), "réponse 403 : limite de requêtes de GitHub")
+	u.handle_check(500, "")
+	_check(u.state == Updater.FAILED and str(u.error).contains("500"), "réponse 500 : le code est dans le message")
+	u.handle_check(200, "pas du json")
+	_check(u.state == Updater.FAILED and str(u.error) == "La réponse de GitHub est illisible.", "réponse qui n'est pas du JSON : échec expliqué")
+	u.handle_check(200, "[1, 2]")
+	_check(u.state == Updater.FAILED, "réponse JSON qui n'est pas une Release : échec expliqué")
+	# au lancement, un échec réseau ne s'affiche pas ; à la demande, si
+	u.state = Updater.CHECKING
+	u.silent = true
+	u._fail("hors ligne", true)
+	_check(u.state == Updater.IDLE and str(u.error) == "hors ligne", "au lancement, hors ligne : on retombe sur « rien fait »")
+	u.state = Updater.CHECKING
+	u.silent = false
+	u._fail("hors ligne", true)
+	_check(u.state == Updater.FAILED, "à la demande, hors ligne : l'échec est montré")
+	# dans l'éditeur et les essais : jamais de réseau ni de téléchargement
+	u.apply_release(_lot11_fake_release("v1.3.0"))
+	u.download()
+	_check(u.state == Updater.FAILED and u._http == null and not u.can_install(), "hors jeu exporté : aucun téléchargement n'est lancé")
+	u.state = Updater.READY
+	u.dev_install = true
+	_check(u.can_install(), "(les essais peuvent montrer l'écran comme dans un jeu exporté)")
+	u.dev_install = false
+	_check(not Updater.network_allowed(_new_profile("user://pnc_test_update_profile.json"), {}) and not Updater.network_allowed(null, {}), "les essais ne contactent jamais GitHub")
+	Updater.startup(_new_profile("user://pnc_test_update_profile.json"), {})
+	_check(Updater.inst == null, "le lancement ne crée rien quand le réseau n'est pas permis")
+	# textes de l'Updater dans chaque langue
+	var seen := {}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		u.handle_check(403, "")
+		seen[c] = str(u.error)
+	_check(seen["fr"] != seen["en"] and seen["en"] != seen["es"] and seen["es"] != seen["ru"] and seen["ru"] != seen["de"] and str(seen["en"]) != "", "les messages de l'Updater sont traduits : %s" % [seen])
+	Lang.use("fr")
+	u.free()
+	# réglage « vérifier au lancement » : vrai par défaut, enregistré dans le profil
+	var prof = _new_profile("user://pnc_test_update_profile.json")
+	_check(bool(prof.settings.get("update_check", true)), "vérification au lancement : activée par défaut")
+	prof.settings["update_check"] = false
+	_check(prof.save(), "le profil s'enregistre sans vérification au lancement")
+	var back = _new_profile("user://pnc_test_update_profile.json")
+	back.load_file()
+	_check(not bool(back.settings.get("update_check", true)), "le réglage « pas de vérification » est relu")
+	for ext in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pnc_test_update_profile.json" + ext))

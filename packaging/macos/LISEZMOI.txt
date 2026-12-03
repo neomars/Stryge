@@ -1,5 +1,30 @@
-STRYGE - premier lancement sur macOS
-=====================================
+STRYGE - first launch on macOS / premier lancement sur macOS
+=============================================================
+
+ENGLISH
+-------
+
+1. Drag "Stryge" into the "Applications" folder.
+
+2. This application is not signed by an identified Apple developer and is not notarized:
+   macOS blocks it the first time. To open it, either:
+
+   a) Try to open it once, then go to
+      System Settings > Privacy & Security, scroll down to the message
+      about "Stryge" and click "Open Anyway".
+
+   b) Or, in Terminal:
+         xattr -dr com.apple.quarantine /Applications/Stryge.app
+
+The game speaks to one server only: GitHub, to look for a newer release when it starts. That
+request carries nothing but the game's version number. Turn it off in the game: briefing screen,
+"G" key (Update), "Check at game launch". An update is never installed without your click:
+on macOS the game downloads the new .dmg, checks its SHA-256 fingerprint and opens it; you drag
+Stryge into Applications again. No other data leaves your computer.
+MIT license (LICENSE.txt); licenses of third-party data and components: NOTICES-TIERS.md.
+
+FRANÇAIS
+--------
 
 1. Glissez « Stryge » dans le dossier « Applications ».
 
@@ -13,5 +38,9 @@ STRYGE - premier lancement sur macOS
    b) Ou, dans le Terminal :
          xattr -dr com.apple.quarantine /Applications/Stryge.app
 
-Le jeu n'envoie aucune donnée sur Internet. Licence MIT (LICENSE.txt) ;
-licences des données et composants tiers : NOTICES-TIERS.md.
+Le jeu ne contacte qu'un seul serveur : GitHub, pour chercher une nouvelle version au lancement. Cette
+requête ne porte que le numéro de version du jeu. Pour la couper : écran de briefing, touche « G »
+(Mise à jour), « Vérifier au lancement du jeu ». Une mise à jour n'est jamais installée sans votre clic :
+sous macOS, le jeu télécharge le nouveau .dmg, contrôle son empreinte SHA-256 et l'ouvre ; vous glissez de
+nouveau Stryge dans Applications. Aucune autre donnée ne quitte votre ordinateur.
+Licence MIT (LICENSE.txt) ; licences des données et composants tiers : NOTICES-TIERS.md.
