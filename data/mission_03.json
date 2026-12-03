@@ -8,7 +8,7 @@
   "style": "halles",
   "file": "halles"
  },
- "duration_s": 420,
+ "duration_s": 300,
  "max_civilians_lost": 70,
  "collateral_counts_as_lost": true,
  "orbit": {
@@ -25,21 +25,21 @@
  "start_infested_buildings": 0,
  "waves": [
   {
-   "t": 20,
+   "t": 15,
    "type": "streets",
    "count": 4,
    "r_min": 125,
    "r_max": 400
   },
   {
-   "t": 40,
+   "t": 27,
    "type": "metro",
    "count": 3,
    "r_min": 150,
    "r_max": 550
   },
   {
-   "t": 55,
+   "t": 36,
    "type": "assault",
    "count": 1,
    "radius": 350,
@@ -47,27 +47,20 @@
    "progress": 0.2
   },
   {
-   "t": 75,
-   "type": "metro",
-   "count": 3,
-   "r_min": 150,
-   "r_max": 550
-  },
-  {
-   "t": 95,
+   "t": 60,
    "type": "streets",
    "count": 5,
    "r_min": 150,
    "r_max": 425
   },
   {
-   "t": 100,
+   "t": 67,
    "type": "breach",
    "count": 1,
    "radius": 375
   },
   {
-   "t": 110,
+   "t": 74,
    "type": "special",
    "zt": "screamer",
    "count": 1,
@@ -76,49 +69,57 @@
    "min_level": 1
   },
   {
-   "t": 120,
+   "t": 81,
    "type": "metro",
    "count": 4,
    "r_min": 150,
    "r_max": 550
   },
   {
-   "t": 150,
-   "type": "assault",
+   "t": 104,
+   "type": "streets",
+   "count": 6,
+   "r_min": 150,
+   "r_max": 450
+  },
+  {
+   "t": 125,
+   "type": "metro",
+   "count": 5,
+   "r_min": 150,
+   "r_max": 575
+  },
+  {
+   "t": 132,
+   "type": "special",
+   "zt": "alpha",
    "count": 1,
-   "radius": 400,
-   "zombies": 4,
-   "progress": 0.2
+   "r_min": 150,
+   "r_max": 425,
+   "min_level": 1
+  },
+  {
+   "t": 153,
+   "type": "metro",
+   "count": 5,
+   "r_min": 150,
+   "r_max": 575
   },
   {
    "t": 160,
-   "type": "metro",
-   "count": 4,
-   "r_min": 150,
-   "r_max": 550
-  },
-  {
-   "t": 170,
    "type": "streets",
    "count": 6,
    "r_min": 150,
    "r_max": 450
   },
   {
-   "t": 200,
+   "t": 184,
    "type": "breach",
    "count": 1,
    "radius": 400
   },
   {
-   "t": 205,
-   "type": "metro",
-   "count": 5,
-   "r_min": 150,
-   "r_max": 575
-  },
-  {
-   "t": 210,
+   "t": 198,
    "type": "special",
    "zt": "alpha",
    "count": 1,
@@ -127,66 +128,14 @@
    "min_level": 1
   },
   {
-   "t": 240,
-   "type": "assault",
-   "count": 1,
-   "radius": 400,
-   "zombies": 5,
-   "progress": 0.25
-  },
-  {
-   "t": 245,
-   "type": "metro",
-   "count": 5,
-   "r_min": 150,
-   "r_max": 575
-  },
-  {
-   "t": 250,
-   "type": "streets",
-   "count": 6,
-   "r_min": 150,
-   "r_max": 450
-  },
-  {
-   "t": 290,
-   "type": "metro",
-   "count": 6,
-   "r_min": 150,
-   "r_max": 575
-  },
-  {
-   "t": 290,
-   "type": "breach",
-   "count": 1,
-   "radius": 400
-  },
-  {
-   "t": 310,
-   "type": "special",
-   "zt": "alpha",
-   "count": 1,
-   "r_min": 150,
-   "r_max": 425,
-   "min_level": 1
-  },
-  {
-   "t": 320,
-   "type": "assault",
-   "count": 1,
-   "radius": 425,
-   "zombies": 5,
-   "progress": 0.25
-  },
-  {
-   "t": 330,
+   "t": 212,
    "type": "streets",
    "count": 7,
    "r_min": 150,
    "r_max": 450
   },
   {
-   "t": 335,
+   "t": 219,
    "type": "metro",
    "count": 7,
    "r_min": 150,
@@ -197,10 +146,13 @@
   "zombie_hp": 40,
   "runner_ratio": 0.25,
   "seek_ratio": 0.3,
-  "amb_target": 45,
-  "amb_spawn_s": 1.6,
-  "amb_fear_m": 45,
-  "amb_chase_m": 28,
+  "amb_target": 135,
+  "amb_spawn_s": 0.5,
+  "amb_fear_m": 60,
+  "amb_chase_m": 60,
+  "amb_follow_m": 120,
+  "amb_chase_s": 18,
+  "amb_lost_weight": 0.3,
   "eat_interval_s": 9.0,
   "flee_interval_s": 4.5,
   "turn_delay_s": 6.0,
@@ -235,14 +187,14 @@
   "title": "Reprendre les Halles avant l'aube",
   "text": "Moins de 55 civils perdus avant le lever du jour, et le foyer d'infection rasé."
  },
- "boss": {"t": 240, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1200, "site": {"x": 159.7, "z": -34.7}},
+ "boss": {"t": 150, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1200, "site": {"x": 159.7, "z": -34.7}},
  "max_active_objectives": 2,
  "objectives": [
   {
    "id": "hunt_h1",
    "kind": "secondary",
    "type": "hunt",
-   "t": 35,
+   "t": 25,
    "duration": 70,
    "count": 20,
    "title": "Sortie de métro",
@@ -255,8 +207,8 @@
    "id": "evac_h",
    "kind": "secondary",
    "type": "evac",
-   "t": 95,
-   "duration": 120,
+   "t": 65,
+   "duration": 100,
    "count": 4,
    "min_occ": 8,
    "zombies": 1,
@@ -272,8 +224,8 @@
    "id": "intercept_h",
    "kind": "secondary",
    "type": "intercept",
-   "t": 180,
-   "duration": 90,
+   "t": 125,
+   "duration": 80,
    "count": 16,
    "allow": 2,
    "radius": 110,
@@ -289,8 +241,8 @@
    "id": "hold_h",
    "kind": "secondary",
    "type": "hold",
-   "t": 250,
-   "duration": 80,
+   "t": 180,
+   "duration": 70,
    "radius": 400,
    "min_occ": 8,
    "zombies": 5,
@@ -315,7 +267,7 @@
    "id": "hunt_h2",
    "kind": "secondary",
    "type": "hunt",
-   "t": 335,
+   "t": 225,
    "duration": 70,
    "count": 30,
    "title": "Dernière battue",
@@ -350,9 +302,9 @@
    "id": "h_chain",
    "kind": "hidden",
    "type": "chain",
-   "value": 60,
+   "value": 50,
    "title": "Série infernale",
-   "text": "Soixante éliminations d'affilée sans bavure.",
+   "text": "Cinquante éliminations d'affilée sans bavure.",
    "reward": {
     "points": 500
    }
@@ -361,9 +313,9 @@
    "id": "h_clean",
    "kind": "hidden",
    "type": "clean_run",
-   "value": 150,
+   "value": 110,
    "title": "Sans bavure",
-   "text": "Cent cinquante secondes sans victime collatérale.",
+   "text": "Cent dix secondes sans victime collatérale.",
    "reward": {
     "points": 400
    }

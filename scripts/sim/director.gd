@@ -23,6 +23,7 @@ var collateral_counts := true
 ## 0,5 en Recrue, 1 sans réglage). Le compte est cumulé en fraction : deux civils à 0,5 font une perte.
 var collateral_weight := 1.0
 var _collat_acc := 0.0
+var _lost_acc := 0.0                 # fractions de pertes cumulées (civils des rues : règle `amb_lost_weight`)
 ## Civils ensevelis sous un immeuble déjà perdu que l'on a rasé (conseil « RASER : OUI ») : ils comptent dans le seuil de pertes, au même
 ## poids que les autres tirs, mais le score les prend au prix d'un civil dévoré et ils ne sont ni une bavure (`collateral`) ni une série rompue.
 var contained := 0
@@ -32,6 +33,9 @@ var contained := 0
 const CAUSES := ["inside", "street", "shot", "razed"]
 var lost_by := {"inside": 0, "street": 0, "shot": 0, "razed": 0}
 var dead_by := {"inside": 0, "street": 0, "shot": 0, "razed": 0}
+## Civils des rues (ambiance, voir Crowd) morts, par cause ("street" dévorés, "shot" touchés par nos tirs) : nombre réel, déjà compris dans `dead_by`.
+## Leur perte ne pèse dans le seuil et dans le score que pour la part `amb_lost_weight` des règles de la mission (voir `amb_weight`).
+var dead_amb := {"street": 0, "shot": 0}
 ## Pertes récentes pour l'écran : [{"t": date (ctx.time), "n", "cause", "pos", "ok"}] (ok : immeuble perdu rasé à raison). Celles de même
 ## cause qui se suivent de près sont fusionnées.
 var loss_events: Array = []
@@ -115,7 +119,7 @@ func start() -> void:
 	state = "running"
 	var c: Vector2 = ctx.gunship.center
 	var n0 := int(_ecfg.get("start_zombies", 12)) if endless else int(ctx.mission.get("start_zombies", 30))
-	ctx.crowd.spawn_cluster(c, 60.0, 400.0, n0)
+	ctx.crowd.spawn_spread(c, 60.0, 400.0, n0, 6, 70.0)          # des petits groupes étalés sur leurs rues, pas des grappes
 	var amb0: float = ctx.rule("amb_target", 0.0)
 	if amb0 > 0.0:
 		ctx.crowd.fill_ambient(int(amb0 * 0.75))             # les rues sont déjà peuplées de civils qui courent à l'instant zéro
@@ -195,7 +199,8 @@ func _fire_wave(w: Dictionary) -> void:
 	if kind == "special":
 		_special(str(w.get("zt", "screamer")), int(w.get("count", 1)), float(w.get("r_min", 150.0)), float(w.get("r_max", 400.0)))
 		return
-	var got: int = ctx.crowd.spawn_cluster(ctx.gunship.center, float(w.get("r_min", 125.0)),
+	# les infectés d'une vague arrivent dans la même zone mais étalés (un par tronçon, à 6 m au moins les uns des autres), pas en grappe
+	var got: int = ctx.crowd.spawn_spread(ctx.gunship.center, float(w.get("r_min", 125.0)),
 			float(w.get("r_max", 400.0)), int(w.get("count", 10)))
 	if got > 0:
 		var sp: Vector2 = ctx.crowd.last_spawn
@@ -265,7 +270,7 @@ func _metro(count: int, r_min: float, r_max: float) -> void:
 		all = metro_list()
 	var cands: Array = near if not near.is_empty() else all
 	if cands.is_empty():
-		var got0: int = ctx.crowd.spawn_cluster(c, r_min, r_max, count)
+		var got0: int = ctx.crowd.spawn_spread(c, r_min, r_max, count)
 		if got0 > 0:
 			ctx.say("new_group", _where(ctx.crowd.last_spawn, {"n": got0}),
 					"Base : nouveau groupe d'infectés (%d environ), %s." % [got0, where_fr(ctx.crowd.last_spawn)], "alert")
@@ -420,15 +425,20 @@ func _due(sched: Dictionary) -> bool:
 ## sous un immeuble rasé passent par on_building_destroyed. `at` : lieu de la perte (mètres), pour le repère affiché à l'écran.
 ## `b` : immeuble où les civils sont dévorés (« inside »), -1 pour le retrouver par `at`. Dans un lieu stratégique, chaque civil perdu compte
 ## double (BuildingSystem.weight) : dans le seuil de pertes (`lost`, `lost_by`) et dans le score ; `eaten` et `dead_by` gardent le nombre réel.
-func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO, b: int = -1) -> void:
+## `amb` : le civil est l'un des nombreux civils des rues (ambiance, voir Crowd) ; sa perte ne pèse dans le seuil et dans le score que pour la part
+## `amb_lost_weight` des règles de la mission (1 par défaut : autant qu'un autre), les compteurs réels (`eaten`, `collateral`, `dead_by`) restent entiers.
+func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO, b: int = -1, amb: bool = false) -> void:
 	if cause == "eaten":
 		cause = "street"
 	elif cause == "collateral":
 		cause = "shot"
+	var af := amb_weight() if amb else 1.0
+	if amb and dead_amb.has(cause):
+		dead_amb[cause] += n
 	if cause == "shot":
 		if ctx.score != null:
-			ctx.score.on_collateral(n)
-		_add_collateral(n, cause, at)
+			ctx.score.on_collateral(n, 1, af)
+		_add_collateral(n, cause, at, false, 1, af)
 		if t - _last_col_msg > 6.0:
 			_last_col_msg = t
 			ctx.say("collateral", {}, "Base : civils touchés par vos tirs ! Identifiez vos cibles.", "alert")
@@ -440,33 +450,42 @@ func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO, b: int = -
 				bi = ctx.buildings.building_at(at.x, at.y)
 			w = ctx.buildings.weight(bi)
 		if ctx.score != null:
-			ctx.score.on_eaten(n, w)
+			ctx.score.on_eaten(n, w, af)
 		eaten += n
-		lost += n * w
-		lost_by[cause] += n * w
+		_lost_acc += float(n * w) * af
+		var k := int(_lost_acc + 0.0001)
+		_lost_acc -= float(k)
+		lost += k
+		lost_by[cause] += k
 		dead_by[cause] += n
 		_note_loss(n, cause, at, false, w)
 		_say_loss(cause, at)
 	_check_thresholds()
 
 
+## Part d'un civil des rues dans le seuil de pertes et dans la peine du score (règle `amb_lost_weight` de la mission, de 0 à 1 ; 1 si elle manque).
+func amb_weight() -> float:
+	return clampf(float(ctx.rule("amb_lost_weight", 1.0)), 0.0, 1.0)
+
+
 ## Civils tués par nos tirs (dans la rue ou sous un immeuble rasé) : nombre réel pour le score, part pondérée pour le seuil de pertes.
 ## `w` : poids du lieu (2 sous un lieu stratégique rasé) ; il double la part comptée dans le seuil, pas le nombre réel de morts.
-func _add_collateral(n: int, cause: String, at: Vector2, justified: bool = false, w: int = 1) -> void:
+## `f` : part des civils des rues dans le seuil (voir civilian_lost), 1 pour les autres.
+func _add_collateral(n: int, cause: String, at: Vector2, justified: bool = false, w: int = 1, f: float = 1.0) -> void:
 	if justified:
 		contained += n
 	else:
 		collateral += n
 	dead_by[cause] += n
-	_count_collateral(n * w, cause)
+	_count_collateral(n * w, cause, f)
 	_note_loss(n, cause, at, justified, w)
 
 
-## Ajoute des civils tués par nos tirs au compte des pertes, pondérés par la difficulté (fractions cumulées).
-func _count_collateral(n: int, cause: String = "shot") -> void:
+## Ajoute des civils tués par nos tirs au compte des pertes, pondérés par la difficulté (fractions cumulées) et, pour des civils des rues, par `f`.
+func _count_collateral(n: int, cause: String = "shot", f: float = 1.0) -> void:
 	if not collateral_counts:
 		return
-	_collat_acc += float(n) * collateral_weight
+	_collat_acc += float(n) * collateral_weight * f
 	var k := int(_collat_acc + 0.0001)
 	_collat_acc -= float(k)
 	lost += k

@@ -125,10 +125,12 @@ func on_wave(n: int, pts: int) -> void:
 
 
 ## `w` : poids du lieu des civils (2 sous un lieu stratégique : ils coûtent double) ; les compteurs gardent le nombre réel de civils.
-func on_collateral(n: int, w: int = 1) -> void:
+## `f` : part de la peine pour un civil des rues (règle `amb_lost_weight` de la mission, 1 pour les autres) ; la série et les bavures comptent pleinement.
+func on_collateral(n: int, w: int = 1, f: float = 1.0) -> void:
 	if n <= 0:
 		return
-	points += n * w * _pts("civ_collateral")
+	var pen := int(round(float(n * w * _pts("civ_collateral")) * f))
+	points += pen
 	st["collateral"] += n
 	var before := chain
 	if chain > 0:
@@ -139,11 +141,12 @@ func on_collateral(n: int, w: int = 1) -> void:
 	mult = tier_of(chain)
 	if before >= 5:
 		_log("SÉRIE ROMPUE (%d)" % before if chain == 0 else "SÉRIE RÉDUITE (%d > %d)" % [before, chain], "bad")
-	_log("%d  civil%s touché%s%s" % [n * w * _pts("civ_collateral"), "s" if n > 1 else "", "s" if n > 1 else "", "  (lieu stratégique ×%d)" % w if w > 1 else ""], "bad")
+	_log("%d  civil%s touché%s%s" % [pen, "s" if n > 1 else "", "s" if n > 1 else "", "  (lieu stratégique ×%d)" % w if w > 1 else ""], "bad")
 
 
-func on_eaten(n: int, w: int = 1) -> void:
-	points += n * w * _pts("civ_eaten")
+## `f` : part de la peine pour un civil des rues (règle `amb_lost_weight` de la mission, 1 pour les autres).
+func on_eaten(n: int, w: int = 1, f: float = 1.0) -> void:
+	points += int(round(float(n * w * _pts("civ_eaten")) * f))
 	st["eaten"] += n
 
 
@@ -345,6 +348,7 @@ func finish(won: bool) -> Dictionary:
 		"accuracy": accuracy(), "stats": st.duplicate(true),
 		"lost": d.lost, "max_lost": d.max_lost, "eaten": d.eaten, "collateral": d.collateral,
 		"lost_by": d.lost_by.duplicate(), "dead_by": d.dead_by.duplicate(),     # causes des pertes (voir Director.CAUSES), pour le bilan
+		"dead_amb": d.dead_amb.duplicate(), "amb_weight": d.amb_weight(),       # dont civils des rues (nombre réel) et leur part dans le seuil
 		"contained": d.contained,                                               # dont ensevelis sous un immeuble perdu, rasé à raison
 		"collateral_weight": d.collateral_weight if d.collateral_counts else 0.0,
 		"saved": d.saved, "kills": d.kills, "destroyed": d.destroyed, "time": d.t,

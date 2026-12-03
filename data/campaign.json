@@ -23,13 +23,13 @@
    "id": "mission_04", "file": "mission_04.json", "name": "La Défense", "tag": "Tours",
    "map": [0.13, 0.44], "unlock": 7,
    "text": "Le quartier d'affaires de La Défense : la Grande Arche et des tours de plus de cent mètres autour du parvis, la Seine à l'est. Les angles de tir sont masqués, chaque tour abrite jusqu'à vingt-quatre civils et les coureurs sont plus nombreux. La nuit dure plus longtemps.",
-   "features": ["De la Grande Arche aux tours de 200 m : angles de tir masqués", "Jusqu'à 24 civils par tour, portes blindées", "Dalle et larges avenues, coureurs plus nombreux", "Nuit de sept minutes et demie"]
+   "features": ["De la Grande Arche aux tours de 200 m : angles de tir masqués", "Jusqu'à 24 civils par tour, portes blindées", "Dalle et larges avenues, coureurs plus nombreux", "Nuit de cinq minutes et demie"]
   },
   {
    "id": "mission_05", "file": "mission_05.json", "name": "Stade de France", "tag": "Foule",
    "map": [0.64, 0.11], "unlock": 10,
    "text": "Le Stade de France à Saint-Denis, entre le canal et les voies ferrées : quatre tribunes et plus de trois cents personnes à protéger. Les infectés convergent sur les tribunes ; un seul obus lourd sur l'une d'elles coûte une grande part du seuil de pertes.",
-   "features": ["4 tribunes de 70 à 100 civils", "Assauts répétés sur les tribunes", "Un obus lourd sur une tribune : très coûteux", "Nuit de huit minutes"]
+   "features": ["4 tribunes de 70 à 100 civils", "Assauts répétés sur les tribunes", "Un obus lourd sur une tribune : très coûteux", "Nuit de six minutes"]
   }
  ]
 }

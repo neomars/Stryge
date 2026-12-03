@@ -28,7 +28,8 @@ const ZT_SCREAMER := 2
 const ZT_ALPHA := 3
 const ZT_IDS := ["", "colossus", "screamer", "alpha"]
 const MODE_DECOY := 4   # zombie attiré par un leurre sonore
-const MODE_CHASE := 5   # zombie qui poursuit un civil de la rue
+const MODE_CHASE := 5   # zombie qui poursuit un civil de la rue (ou rejoint l'endroit où il l'a vu pour la dernière fois : chase = -1)
+const HERD_SPREAD_M := 70.0   # rayon autour de la destination commune d'un groupe du métro, où chacun choisit sa propre destination (m)
 
 
 class P:
@@ -89,6 +90,7 @@ class P:
 	var hid := 0               # infecté : mesures récentes de « caché derrière un immeuble » (0 à 3 ; 2 et plus : verrouillé en rouge)
 	var fear := 0.0            # civil des rues : peur restante (s) ; il court plus vite tant qu'elle dure
 	var wgt := 1               # civil sorti d'un immeuble : poids de son lieu d'origine (2 pour un lieu stratégique : il compte double s'il est sauvé)
+	var plan_t := 0.0          # infecté en poursuite : délai (s) avant de recalculer son trajet vers la proie
 
 	func reset() -> void:
 		kind = 0
@@ -128,6 +130,7 @@ class P:
 		fear = 0.0
 		hid = 0
 		wgt = 1
+		plan_t = 0.0
 
 
 var ctx
@@ -159,10 +162,13 @@ var _clock := 0.0                          # temps de la foule (s), propre à la
 var n_amb := 0                             # civils des rues (ambiance) en vie : ils ne comptent pas dans n_civils (protégés, objectifs)
 var amb_out := 0                           # civils des rues arrivés à une sortie de la zone depuis le début (essais, mesures)
 var _amb_t := 0.0                          # délai avant la prochaine apparition d'un civil des rues
-var _zgrid3 := {}                          # infectés en cases de 24 m (portée de la peur des civils)
-var _cgrid := {}                           # civils des rues en cases de 16 m (portée de la poursuite des infectés)
+var _zgrid3 := {}                          # infectés en cases de `_zcell` m (portée de la peur des civils)
+var _cgrid := {}                           # civils des rues en cases de `_ccell` m (portée de la poursuite des infectés)
+var _zcell := 45.0                         # côté (m) des cases des infectés : au moins la portée de la peur des civils (`amb_fear_m`)
+var _ccell := 28.0                         # côté (m) des cases des civils : au moins la portée de la poursuite des infectés (`amb_chase_m`)
+var _street_rr := 0                        # point de départ tournant du parcours des personnages (équité des calculs d'itinéraire)
 var _herd_n := 0
-var _herd_goal := {}                       # groupe errant -> [tronçon, t, date d'expiration] : la destination commune du moment
+var _herd_goal := {}                       # groupe errant -> [tronçon, t, date d'expiration, tronçons voisins] : destination du moment (chacun a la sienne, proche)
 
 
 func setup(p_ctx) -> void:
@@ -403,7 +409,7 @@ func _eff_speed(p: P) -> float:
 		if p.pack > 0:
 			sp *= _pack_speed
 		if p.mode == MODE_CHASE:
-			sp *= 1.3                      # il a vu sa proie : il force l'allure
+			sp *= 1.3 if p.runner else 1.7     # il a vu sa proie : il force l'allure (un traînard passe au petit trot sans jamais égaler un civil)
 	elif p.kind == K_CIVIL and p.fear > 0.0:
 		sp *= 1.15                         # la peur donne des jambes
 	return sp
@@ -434,6 +440,75 @@ func spawn_cluster(center: Vector2, rmin: float, rmax: float, count: int) -> int
 	return spawned
 
 
+## Fait apparaître `count` infectés un à un, sans grappe : un point d'apparition tiré sur les rues situées entre rmin et rmax du centre (la même zone
+## qu'avec spawn_cluster), puis chaque infecté sur un tronçon différent à moins de `spread` mètres de ce point (par défaut : de 60 à 100 m selon
+## l'effectif), à 6 m au moins des autres. Retourne le nombre créé ; last_spawn = le point d'apparition.
+func spawn_scatter(center: Vector2, rmin: float, rmax: float, count: int, spread: float = -1.0) -> int:
+	if count <= 0:
+		return 0
+	var e0 := _random_edge_in_ring(center, rmin, rmax)
+	if e0 < 0:
+		return 0
+	var anchor := edge_mid(e0)
+	var near := _edges_within(anchor, spread if spread > 0.0 else clampf(55.0 + 4.0 * float(count), 60.0, 100.0))
+	if near.is_empty():
+		near.append(e0)
+	var placed: Array = []
+	var spawned := 0
+	for i in count:
+		var pe: int = e0
+		var pt := 0.5
+		for attempt in 6:
+			pe = near[ctx.wave_rng.randi_range(0, near.size() - 1)]
+			pt = ctx.wave_rng.randf_range(0.08, 0.92)
+			var q: Vector2 = graph.pos_on_edge(pe, pt, 0.0)
+			var clear := true
+			for o in placed:
+				if q.distance_squared_to(o) < 36.0:
+					clear = false
+					break
+			if clear:
+				break
+		var p := spawn_zombie(pe, pt, ctx.wave_rng)
+		if p == null:
+			break
+		placed.append(p.pos)
+		spawned += 1
+	if spawned > 0:
+		last_spawn = anchor
+	return spawned
+
+
+## `count` infectés éparpillés (voir spawn_scatter), par groupes d'au plus `chunk` autour de points d'apparition tirés dans la même couronne : une
+## vague de 10 reste dans une seule zone, une vague de 30 en occupe plusieurs. Retourne le nombre créé ; last_spawn = le centre des points d'apparition.
+func spawn_spread(center: Vector2, rmin: float, rmax: float, count: int, chunk: int = 12, spread: float = -1.0) -> int:
+	var spawned := 0
+	var acc := Vector2.ZERO
+	var groups := 0
+	while spawned < count and groups < 12:
+		groups += 1
+		var k := mini(count - spawned, maxi(chunk, 1))
+		var got := spawn_scatter(center, rmin, rmax, k, spread)
+		if got <= 0:
+			break
+		acc += last_spawn * float(got)
+		spawned += got
+		if got < k:
+			break                                   # plus de place dans la foule
+	if spawned > 0:
+		last_spawn = acc / float(spawned)
+	return spawned
+
+
+## Tronçons de la zone de jeu dont le milieu est à moins de `r` mètres de `center`.
+func _edges_within(center: Vector2, r: float) -> Array:
+	var out: Array = []
+	for e in zone_edges():
+		if edge_mid(e).distance_squared_to(center) <= r * r:
+			out.append(e)
+	return out
+
+
 ## Point d'une rue situé entre rmin et rmax de center (milieu d'un tronçon tiré au hasard) ; Vector2.INF s'il n'y en a pas.
 func pick_street_point(center: Vector2, rmin: float, rmax: float) -> Vector2:
 	for attempt in 6:
@@ -443,7 +518,7 @@ func pick_street_point(center: Vector2, rmin: float, rmax: float) -> Vector2:
 	return Vector2.INF
 
 
-## `count` zombies, par grappes de 3 à 6, sur les rues situées à moins de `radius` de `center`, marqués `tag`
+## `count` zombies sur les rues situées à moins de `radius` de `center`, un à un (sans grappe, à 5 m au moins les uns des autres), marqués `tag`
 ## (groupe d'un objectif). Retourne le nombre créé ; last_spawn = leur centre.
 func spawn_tagged_group(center: Vector2, radius: float, count: int, tag: int) -> int:
 	var cands: Array = []
@@ -460,27 +535,36 @@ func spawn_tagged_group(center: Vector2, radius: float, count: int, tag: int) ->
 		return 0
 	var spawned := 0
 	var acc := Vector2.ZERO
-	var guard := 0
-	while spawned < count and guard < 60:
-		guard += 1
-		var e: int = cands[ctx.wave_rng.randi_range(0, cands.size() - 1)]
-		var k := mini(count - spawned, ctx.wave_rng.randi_range(3, 6))
-		var t0: float = ctx.wave_rng.randf_range(0.15, 0.85)
-		for j in k:
-			var p := spawn_zombie(e, clampf(t0 + ctx.wave_rng.randf_range(-0.07, 0.07), 0.02, 0.98), ctx.wave_rng)
-			if p == null:
-				guard = 999
+	var placed: Array = []
+	for i in count:
+		var pe: int = cands[0]
+		var pt := 0.5
+		for attempt in 5:
+			pe = cands[ctx.wave_rng.randi_range(0, cands.size() - 1)]
+			pt = ctx.wave_rng.randf_range(0.08, 0.92)
+			var q: Vector2 = graph.pos_on_edge(pe, pt, 0.0)
+			var clear := true
+			for o in placed:
+				if q.distance_squared_to(o) < 25.0:
+					clear = false
+					break
+			if clear:
 				break
-			p.tag = tag
-			acc += p.pos
-			spawned += 1
+		var p := spawn_zombie(pe, pt, ctx.wave_rng)
+		if p == null:
+			break
+		p.tag = tag
+		placed.append(p.pos)
+		acc += p.pos
+		spawned += 1
 	if spawned > 0:
 		last_spawn = acc / float(spawned)
 	return spawned
 
 
-## Groupe de `count` infectés qui sortent d'une bouche de métro (nœud `node`) et errent ensemble dans les rues de la zone :
-## ils n'attaquent pas les portes, mais poursuivent les civils qu'ils croisent. Retourne le nombre créé ; last_spawn = la bouche.
+## Groupe de `count` infectés qui sortent d'une bouche de métro (nœud `node`) et errent dans les mêmes rues de la zone, mais pas en tas :
+## ils débouchent étalés sur les rues voisines de l'escalier et se rendent dans la même zone, chacun à sa propre destination (voir
+## _assign_wander). Ils n'attaquent pas les portes, mais poursuivent les civils qu'ils croisent. Retourne le nombre créé ; last_spawn = la bouche.
 func spawn_herd(node: int, count: int) -> int:
 	if node < 0 or node >= graph.adj.size() or (graph.adj[node] as Array).is_empty():
 		return 0
@@ -490,8 +574,8 @@ func spawn_herd(node: int, count: int) -> int:
 	var got := 0
 	for i in count:
 		var e: int = (graph.adj[node] as Array)[ctx.wave_rng.randi_range(0, (graph.adj[node] as Array).size() - 1)]
-		var d: float = ctx.wave_rng.randf_range(0.5, 9.0)                 # ils débouchent à quelques mètres de l'escalier
-		var t0 := clampf(d / maxf(graph.elen[e], 1.0), 0.01, 0.45)
+		var d: float = ctx.wave_rng.randf_range(1.0, 26.0)                # ils débouchent de l'escalier et s'étalent déjà sur la rue
+		var t0 := clampf(d / maxf(graph.elen[e], 1.0), 0.01, 0.9)
 		if graph.ea[e] != node:
 			t0 = 1.0 - t0
 		var p := spawn_zombie(e, t0, ctx.wave_rng)
@@ -529,8 +613,12 @@ func spawn_assault(b: int, k: int) -> int:
 	return got
 
 
+## Un infecté sort par la porte de l'immeuble b (intrusion, foyer d'infection). Ceux d'une même sortie ne se superposent pas : chacun
+## débouche à 6 m au plus de la porte, de part et d'autre le long de la rue.
 func spawn_zombie_at_door(b: int) -> bool:
-	var p := spawn_zombie(ctx.city.b_door_edge[b], ctx.city.b_door_t[b])
+	var e: int = ctx.city.b_door_edge[b]
+	var jitter: float = ctx.rng.randf_range(-6.0, 6.0)
+	var p := spawn_zombie(e, clampf(float(ctx.city.b_door_t[b]) + jitter / maxf(graph.elen[e], 1.0), 0.02, 0.98))
 	if p == null:
 		return false
 	p.off = ctx.city.b_door_off[b]
@@ -697,21 +785,26 @@ func _assign_wander(p: P) -> void:
 	var best_t := 0.0
 	var best_d := INF
 	if p.herd > 0:
-		# un groupe errant avance ensemble : tant que sa destination commune est valable, tous ses membres la rejoignent
+		# un groupe errant va dans la même zone : tant que sa destination commune est valable, chacun de ses membres rejoint un tronçon différent
+		# à moins de HERD_SPREAD_M de celle-ci (ils arrivent étalés et non en tas)
 		var hg = _herd_goal.get(p.herd)
-		if hg != null and _clock < float(hg[2]):
-			best_e = int(hg[0])
-			best_t = float(hg[1]) + ctx.rng.randf_range(-0.03, 0.03)
-		elif not zl.is_empty():
-			for k in 10:
-				var e2: int = zl[ctx.rng.randi_range(0, zl.size() - 1)]
-				var d2 := edge_mid(e2).distance_to(p.pos)
-				if d2 > 140.0 and d2 < best_d:
-					best_d = d2
-					best_e = e2
-					best_t = ctx.rng.randf()
-			if best_e >= 0:
-				_herd_goal[p.herd] = [best_e, best_t, _clock + 40.0]
+		if hg == null or _clock >= float(hg[2]):
+			hg = null
+			if not zl.is_empty():
+				for k in 10:
+					var e2: int = zl[ctx.rng.randi_range(0, zl.size() - 1)]
+					var d2 := edge_mid(e2).distance_to(p.pos)
+					if d2 > 140.0 and d2 < best_d:
+						best_d = d2
+						best_e = e2
+						best_t = ctx.rng.randf()
+				if best_e >= 0:
+					hg = [best_e, best_t, _clock + 40.0, _edges_within(edge_mid(best_e), HERD_SPREAD_M)]
+					_herd_goal[p.herd] = hg
+		if hg != null:
+			var around: Array = hg[3]
+			best_e = int(hg[0]) if around.is_empty() else int(around[ctx.rng.randi_range(0, around.size() - 1)])
+			best_t = ctx.rng.randf_range(0.1, 0.9)
 	elif not zl.is_empty():
 		for k in 6:
 			var e: int = zl[ctx.rng.randi_range(0, zl.size() - 1)]
@@ -822,9 +915,13 @@ func _step_zombie(p: P, dt: float) -> void:
 			p.gait = move_toward(p.gait, 0.0, dt * 3.0)       # arrivé au leurre : il piétine sur place
 			return
 	if p.mode == MODE_CHASE:
-		var prey: P = pool[p.chase] if p.chase >= 0 else null
-		if prey == null or not prey.alive or prey.kind != K_CIVIL or p.timer <= 0.0:
-			p.mode = 0                                         # la proie est morte, sortie ou trop loin : il reprend sa route
+		p.timer -= dt
+		if p.chase >= 0:
+			var prey: P = pool[p.chase]
+			if not prey.alive or prey.kind != K_CIVIL or not prey.amb:
+				p.chase = -1                                   # la proie est morte ou sortie : il va jusqu'où il l'a vue pour la dernière fois
+		if p.timer <= 0.0:
+			p.mode = 0                                         # la poursuite a trop duré : il reprend sa route
 			p.chase = -1
 			return
 	_move(p, dt)
@@ -940,19 +1037,26 @@ func _tick() -> void:
 				z.feed = FEED_TIME
 				z.face = c.pos
 				z.has_face = true
-			ctx.director.civilian_lost(1, "street", c.pos)
+			ctx.director.civilian_lost(1, "street", c.pos, -1, c.amb)
 	_tick_street()
 
 
 # ---------------------------------------------------------------- civils des rues : peur, fuite, poursuite
 
 ## Civils des rues (ambiance) : la population est maintenue à `amb_target` (règle de la mission ; 0 : aucun). Ils sortent des immeubles,
-## courent vers un point d'évacuation de la zone et détalent devant les infectés ; les infectés errants qui les voient les poursuivent.
-## Appelé à chaque pas de calcul de la foule (TICK).
+## courent vers un point d'évacuation de la zone et détalent devant les infectés (vus à `amb_fear_m`). Les infectés libres qui voient un civil à
+## `amb_chase_m` se lancent à sa poursuite et le suivent (`amb_chase_s` secondes au plus) tant qu'il reste à moins de `amb_follow_m` ; s'ils le
+## perdent de vue, ils vont jusqu'à l'endroit où ils l'ont vu pour la dernière fois. Appelé à chaque pas de calcul de la foule (TICK).
+## Les calculs d'itinéraire sont plafonnés par pas, séparément pour les infectés et pour les civils, et les personnages sont parcourus à tour
+## de rôle d'un pas à l'autre : ni les uns ni les autres ne sont privés de leur tour quand la foule est dense.
 func _tick_street() -> void:
 	var fear_r: float = ctx.rule("amb_fear_m", 45.0)
 	var chase_r: float = ctx.rule("amb_chase_m", 28.0)
+	var follow_r: float = ctx.rule("amb_follow_m", chase_r * 2.5)
+	var chase_s: float = ctx.rule("amb_chase_s", 12.0)
 	var target := int(ctx.rule("amb_target", 0.0))
+	_zcell = maxf(fear_r, 24.0)                  # cases au moins aussi larges que la portée : les neuf cases voisines suffisent
+	_ccell = maxf(chase_r, 16.0)
 	_cgrid.clear()
 	_zgrid3.clear()
 	var amb_any := false
@@ -962,38 +1066,47 @@ func _tick_street() -> void:
 			continue
 		if q.kind == K_CIVIL and q.amb:
 			amb_any = true
-			var kc := _gk(int(floor(q.pos.x / 16.0)), int(floor(q.pos.y / 16.0)))
+			var kc := _gk(int(floor(q.pos.x / _ccell)), int(floor(q.pos.y / _ccell)))
 			if _cgrid.has(kc):
 				_cgrid[kc].append(q)
 			else:
 				_cgrid[kc] = [q]
 		elif q.kind == K_ZOMBIE and not q.rising:
-			var kz := _gk(int(floor(q.pos.x / 24.0)), int(floor(q.pos.y / 24.0)))
+			var kz := _gk(int(floor(q.pos.x / _zcell)), int(floor(q.pos.y / _zcell)))
 			if _zgrid3.has(kz):
 				_zgrid3[kz].append(q)
 			else:
 				_zgrid3[kz] = [q]
-	var routes := 14                        # au plus 14 calculs d'itinéraire par pas : la foule ne gèle jamais l'image
 	if amb_any:
-		# 1. les infectés qui ne sont ni à une porte, ni à table, ni en meute, repèrent un civil proche et le poursuivent
-		for i in MAX_P:
-			var z: P = pool[i]
+		var first := _street_rr
+		_street_rr = (_street_rr + 337) % MAX_P
+		var zroutes := 10                        # au plus 10 trajets d'infectés et 8 trajets de civils par pas : la foule ne gèle jamais l'image
+		var croutes := 8
+		# 1. les infectés qui ne sont ni à une porte, ni à table, ni en meute, repèrent un civil proche et le poursuivent, puis le suivent
+		for k in MAX_P:
+			var i1 := first + k
+			if i1 >= MAX_P:
+				i1 -= MAX_P
+			var z: P = pool[i1]
 			if not z.alive or z.kind != K_ZOMBIE or z.rising or z.mode == 3 or z.mode == MODE_DECOY or z.pack > 0 or z.idle > 0.0:
 				continue
 			if z.mode == MODE_CHASE:
-				z.timer -= TICK
-				var prey: P = pool[z.chase] if z.chase >= 0 else null
-				if prey != null and prey.alive and prey.kind == K_CIVIL and z.timer > 0.0 and routes > 0 \
-						and prey.pos.distance_squared_to(z.pos) <= chase_r * chase_r * 4.0:
-					routes -= 1
-					_route(z, prey.edge, prey.t, 0.0)      # la proie bouge : on recalcule le trajet
-				else:
-					z.mode = 0
+				if z.chase < 0:
+					continue                      # proie perdue : il rejoint le dernier endroit où il l'a vue (voir _step_zombie)
+				var prey: P = pool[z.chase]
+				if not prey.alive or prey.kind != K_CIVIL or not prey.amb or z.timer <= 0.0 \
+						or prey.pos.distance_squared_to(z.pos) > follow_r * follow_r:
 					z.chase = -1
+					continue
+				z.plan_t -= TICK
+				if z.plan_t <= 0.0 and zroutes > 0:
+					zroutes -= 1
+					z.plan_t = 0.8
+					_route(z, prey.edge, prey.t, 0.0)      # la proie bouge : on recalcule le trajet
 				continue
 			var reach := chase_r if (z.mode == 0 or z.mode == 2) else 14.0     # un infecté qui fonce vers une porte ne s'écarte que pour une proie à côté
-			var cx := int(floor(z.pos.x / 16.0))
-			var cz := int(floor(z.pos.y / 16.0))
+			var cx := int(floor(z.pos.x / _ccell))
+			var cz := int(floor(z.pos.y / _ccell))
 			var best: P = null
 			var bd := reach * reach
 			for ix in range(cx - 1, cx + 2):
@@ -1006,26 +1119,30 @@ func _tick_street() -> void:
 						if d2 < bd:
 							bd = d2
 							best = c
-			if best != null and routes > 0:
-				routes -= 1
+			if best != null and zroutes > 0:
+				zroutes -= 1
 				if _route(z, best.edge, best.t, 0.0):
 					z.mode = MODE_CHASE
 					z.chase = best.id
-					z.timer = 12.0
+					z.timer = chase_s
+					z.plan_t = 0.8
 					z.target_b = -1
 		# 2. les civils voient les infectés à portée et fuient ; ils vont vers une sortie en s'écartant de la menace
-		for i in MAX_P:
-			var c2: P = pool[i]
+		for k2 in MAX_P:
+			var i2 := first + k2
+			if i2 >= MAX_P:
+				i2 -= MAX_P
+			var c2: P = pool[i2]
 			if not c2.alive or c2.kind != K_CIVIL or not c2.amb:
 				continue
 			c2.fear_t -= TICK
-			var cx2 := int(floor(c2.pos.x / 24.0))
-			var cz2 := int(floor(c2.pos.y / 24.0))
+			var cx2 := int(floor(c2.pos.x / _zcell))
+			var cz2 := int(floor(c2.pos.y / _zcell))
 			var th: P = null
 			var td := fear_r * fear_r
-			for ix in range(cx2 - 2, cx2 + 3):
-				for iz in range(cz2 - 2, cz2 + 3):
-					var lz = _zgrid3.get(_gk(ix, iz))
+			for ix2 in range(cx2 - 1, cx2 + 2):
+				for iz2 in range(cz2 - 1, cz2 + 2):
+					var lz = _zgrid3.get(_gk(ix2, iz2))
 					if lz == null:
 						continue
 					for z2 in lz:
@@ -1036,27 +1153,32 @@ func _tick_street() -> void:
 			if th == null:
 				continue
 			c2.fear = 3.0
-			if c2.fear_t > 0.0 or routes <= 0:
+			if c2.fear_t > 0.0 or croutes <= 0:
 				continue
 			# faut-il changer de cap ? oui si la menace est près, ou si l'on court vers elle
 			var heading: Vector2 = graph.edir[c2.edge] * float(c2.dir)
 			var to_th: Vector2 = (th.pos - c2.pos).normalized()
 			if sqrt(td) <= 18.0 or heading.dot(to_th) > 0.2:
-				routes -= 1
+				croutes -= 1
 				c2.fear_t = 1.4 if _amb_pick_goal(c2, th) else 0.6
-	# 3. la population des rues se renouvelle : un civil sort d'un immeuble à intervalle régulier tant que la cible n'est pas atteinte
+	# 3. la population des rues se renouvelle : des civils sortent des immeubles, un par `amb_spawn_s`, tant que la cible n'est pas atteinte
 	if target > 0:
 		_amb_t -= TICK
-		if n_amb < target and _amb_t <= 0.0:
-			_amb_spawn_one()
-			_amb_t = ctx.rule("amb_spawn_s", 1.6)
+		var room := target - n_amb
+		var guard := 0
+		while _amb_t <= 0.0 and room > 0 and guard < 3:
+			guard += 1
+			if _amb_spawn_one():
+				room -= 1
+			_amb_t += maxf(ctx.rule("amb_spawn_s", 1.6), 0.05)
+		_amb_t = maxf(_amb_t, -0.4)
 
 
-## Un infecté (non encore relevé) à moins de r mètres de pos ? (cases de 24 m construites au dernier pas de calcul)
+## Un infecté (non encore relevé) à moins de r mètres de pos ? (cases construites au dernier pas de calcul)
 func _zombie_within(pos: Vector2, r: float) -> bool:
-	var cx := int(floor(pos.x / 24.0))
-	var cz := int(floor(pos.y / 24.0))
-	var n := int(ceil(r / 24.0))
+	var cx := int(floor(pos.x / _zcell))
+	var cz := int(floor(pos.y / _zcell))
+	var n := int(ceil(r / _zcell))
 	for ix in range(cx - n, cx + n + 1):
 		for iz in range(cz - n, cz + n + 1):
 			var lst = _zgrid3.get(_gk(ix, iz))
@@ -1116,61 +1238,67 @@ func spawn_ambient_at_door(b: int) -> bool:
 
 ## Choisit le but d'un civil des rues et lance sa course. Sans menace : le point d'évacuation de la zone le plus proche. Avec une menace
 ## (infecté `th`) : un but qui l'éloigne de l'infecté (au moins 25 m de plus qu'aujourd'hui) et dont le premier pas ne va pas vers lui,
-## de préférence une sortie. Retourne faux si aucun but ne convient (le civil garde alors son trajet).
+## de préférence une sortie. Les buts sont notés d'abord (sans calcul d'itinéraire), puis essayés du meilleur au moins bon : le premier qui
+## convient est pris, au bout de quatre essais au plus. Retourne faux si aucun but ne convient (le civil garde alors son trajet).
 func _amb_pick_goal(p: P, th: P) -> bool:
-	var cands: Array = []                    # [tronçon, t, point, est une sortie]
+	var cands: Array = []                    # [note, tronçon, t, est une sortie]
+	var tdist := th.pos.distance_to(p.pos) if th != null else 0.0
 	for en in ctx.director.evac_list():
 		var g: Array = graph.node_goal(en)
-		cands.append([int(g[0]), float(g[1]), graph.node_pos[en], true])
+		_amb_cand(cands, p, th, tdist, int(g[0]), float(g[1]), graph.node_pos[en], true)
 	if th != null:
 		var zl: PackedInt32Array = zone_edges()
 		if not zl.is_empty():
 			for k in 4:
 				var e: int = zl[ctx.rng.randi_range(0, zl.size() - 1)]
-				cands.append([e, ctx.rng.randf(), edge_mid(e), false])
-	var best_i := -1
-	var best_s := -INF
-	var tdist := th.pos.distance_to(p.pos) if th != null else 0.0
-	for i in cands.size():
-		var gp: Vector2 = cands[i][2]
-		var dist := p.pos.distance_to(gp)
-		var score := -dist * 0.5
+				var te: float = ctx.rng.randf()
+				_amb_cand(cands, p, th, tdist, e, te, edge_mid(e), false)
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var tries := 0
+	for c in cands:
+		if tries >= 4:
+			break
+		tries += 1
 		if th != null:
-			if dist < 50.0 and not bool(cands[i][3]):
-				continue
-			var away := th.pos.distance_to(gp) - tdist
-			if away < 25.0:
-				continue
-			var pl: Dictionary = graph.plan(p.edge, p.t, int(cands[i][0]), float(cands[i][1]))
+			var pl: Dictionary = graph.plan(p.edge, p.t, int(c[1]), float(c[2]))
 			if not pl["ok"]:
 				continue
 			var step_dir: Vector2 = graph.edir[p.edge] * float(pl["dir"])
 			if tdist < 35.0 and step_dir.dot((th.pos - p.pos).normalized()) > 0.35:
 				continue                                 # le premier pas va vers l'infecté : mauvais choix
-			score += away * 0.6 + (40.0 if bool(cands[i][3]) else 0.0)
-		elif dist < 30.0 and not bool(cands[i][3]):
-			continue
-		if score > best_s:
-			best_s = score
-			best_i = i
-	if best_i < 0:
-		if th == null:
-			return false
-		# cerné : aucune destination ne l'éloigne de l'infecté (impasse, infecté entre lui et le reste de la ville). Il file au bout
-		# du tronçon, du côté opposé, et s'y tapit (voir _step_civil) ; si même ce bout ne l'éloigne pas, il garde son trajet.
-		var pa: Vector2 = graph.node_pos[graph.ea[p.edge]]
-		var pb: Vector2 = graph.node_pos[graph.eb[p.edge]]
-		var t_end := 0.98 if pb.distance_squared_to(th.pos) > pa.distance_squared_to(th.pos) else 0.02
-		if graph.pos_on_edge(p.edge, t_end, 0.0).distance_to(th.pos) <= tdist + 4.0:
-			return false
-		if not _route(p, p.edge, t_end, 0.0):
-			return false
-		p.exit = false
-		return true
-	if not _route(p, int(cands[best_i][0]), float(cands[best_i][1]), 0.0):
+		if _route(p, int(c[1]), float(c[2]), 0.0):
+			p.exit = bool(c[3])
+			return true
+	if th == null:
 		return false
-	p.exit = bool(cands[best_i][3])
+	# cerné : aucune destination ne l'éloigne de l'infecté (impasse, infecté entre lui et le reste de la ville). Il file au bout
+	# du tronçon, du côté opposé, et s'y tapit (voir _step_civil) ; si même ce bout ne l'éloigne pas, il garde son trajet.
+	var pa: Vector2 = graph.node_pos[graph.ea[p.edge]]
+	var pb: Vector2 = graph.node_pos[graph.eb[p.edge]]
+	var t_end := 0.98 if pb.distance_squared_to(th.pos) > pa.distance_squared_to(th.pos) else 0.02
+	if graph.pos_on_edge(p.edge, t_end, 0.0).distance_to(th.pos) <= tdist + 4.0:
+		return false
+	if not _route(p, p.edge, t_end, 0.0):
+		return false
+	p.exit = false
 	return true
+
+
+## Ajoute à `cands` un but possible d'un civil des rues, avec sa note : sans menace, plus il est près mieux c'est ; avec une menace,
+## plus il éloigne de l'infecté mieux c'est, et une sortie vaut 40 points de plus. Les buts trop près ou qui ne l'éloignent pas sont écartés.
+func _amb_cand(cands: Array, p: P, th: P, tdist: float, e: int, t: float, gp: Vector2, is_exit: bool) -> void:
+	var dist := p.pos.distance_to(gp)
+	var score := -dist * 0.5
+	if th != null:
+		if dist < 50.0 and not is_exit:
+			return
+		var away := th.pos.distance_to(gp) - tdist
+		if away < 25.0:
+			return
+		score += away * 0.6 + (40.0 if is_exit else 0.0)
+	elif dist < 30.0 and not is_exit:
+		return
+	cands.append([score, e, t, is_exit])
 
 
 func _gk(ix: int, iz: int) -> int:
@@ -1224,7 +1352,7 @@ func damage_area(x: float, z: float, r: float, dmg: float, falloff: float, w: in
 				_kill(p, false)
 			else:
 				ck += 1
-				ctx.director.civilian_lost(1, "shot", p.pos)
+				ctx.director.civilian_lost(1, "shot", p.pos, -1, p.amb)
 				_kill(p, true)
 	last_hit_z = hz
 	return Vector2i(zk, ck)
@@ -1243,10 +1371,11 @@ func nearest_zombie(pos: Vector2) -> P:
 	return best
 
 
-## Civils en danger dans la rue : l'infecté qui a le plus de civils (vivants, en fuite) à moins de 16 m, le plus proche d'eux à égalité.
+## Civils en danger dans la rue : l'infecté qui a le plus de civils (vivants, en fuite) à moins de 16 m, le plus proche d'eux à égalité ; ceux qui
+## menacent des civils à protéger (sortis d'un immeuble) passent avant ceux qui ne menacent que des civils des rues (ambiance, très nombreux).
 ## {} si aucun infecté n'est à moins de 16 m d'un civil ; sinon {"pos": position de l'infecté, "dist": distance au civil le plus proche (m),
-## "civ": nombre de civils à moins de 16 m}. Calcul à la demande (priorité du moment, quatre fois par seconde au plus) : civils rangés en
-## cases de 16 m, puis chaque infecté ne regarde que les neuf cases voisines.
+## "civ": nombre de civils à moins de 16 m, "prot": dont civils à protéger (hors civils des rues)}. Calcul à la demande (priorité du moment,
+## quatre fois par seconde au plus) : civils rangés en cases de 16 m, puis chaque infecté ne regarde que les neuf cases voisines.
 func street_threat() -> Dictionary:
 	var cg := {}
 	for i in MAX_P:
@@ -1262,6 +1391,7 @@ func street_threat() -> Dictionary:
 	var best := {}
 	var best_n := 0
 	var best_d := INF
+	var best_prot := false
 	for i in MAX_P:
 		var z: P = pool[i]
 		if not z.alive or z.kind != K_ZOMBIE or z.rising:
@@ -1269,6 +1399,7 @@ func street_threat() -> Dictionary:
 		var cx := int(floor(z.pos.x / 16.0))
 		var cz := int(floor(z.pos.y / 16.0))
 		var n := 0
+		var np := 0
 		var dmin := INF
 		for ix in range(cx - 1, cx + 2):
 			for iz in range(cz - 1, cz + 2):
@@ -1279,11 +1410,16 @@ func street_threat() -> Dictionary:
 					var d: float = z.pos.distance_to(c.pos)
 					if d <= 16.0:
 						n += 1
+						if not c.amb:
+							np += 1
 						dmin = minf(dmin, d)
-		if n > 0 and (n > best_n or (n == best_n and dmin < best_d)):
-			best_n = n
-			best_d = dmin
-			best = {"pos": z.pos, "dist": dmin, "civ": n}
+		if n > 0:
+			var pr := np > 0
+			if (pr and not best_prot) or (pr == best_prot and (n > best_n or (n == best_n and dmin < best_d))):
+				best_prot = pr
+				best_n = n
+				best_d = dmin
+				best = {"pos": z.pos, "dist": dmin, "civ": n, "prot": np}
 	return best
 
 

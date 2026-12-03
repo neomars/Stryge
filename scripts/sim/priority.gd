@@ -9,6 +9,7 @@ extends RefCounted
 ##   3  "door"      porte attaquée à 55 % ou plus, ou déjà forcée : abattre les infectés devant la porte
 ##   3  "special"   colosse, hurleur ou alpha en vie
 ##   2  "street"    infecté à moins de 16 m de civils
+##   1  "street"    infecté à moins de 16 m de civils des rues seulement (ambiance : très nombreux, ils ne pèsent que pour une part dans les pertes)
 ##   2  "door"      porte attaquée à moins de 55 %
 ##   2  "defend"    infectés dans un immeuble qui n'est pas perdu : tenir la rue, ne pas raser
 ##   1  "objective" zone d'un objectif de mission en cours
@@ -129,7 +130,8 @@ func candidates() -> Array:
 	if not st.is_empty():
 		var near: bool = float(st["dist"]) <= STREET_NOW_M
 		var n: int = int(st["civ"])
-		out.append(_mk("street", "street", 4 if near else 2, st["pos"], -1, 0.0, 24.0, 0, 1.0 if near else 0.7,
+		var prot: bool = int(st.get("prot", n)) > 0               # civils à protéger menacés (sinon : seulement des civils des rues)
+		out.append(_mk("street", "street", (4 if near else 2) if prot else 1, st["pos"], -1, 0.0, 24.0, 0, (1.0 if near else 0.7) if prot else 0.5,
 				"TIREZ SUR LES INFECTÉS", "%d CIVIL%s POURSUIVI%s" % [n, "S" if n > 1 else "", "S" if n > 1 else ""]))
 	var sp: Dictionary = _nearest_special()
 	if not sp.is_empty():

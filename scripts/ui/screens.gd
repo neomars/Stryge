@@ -349,10 +349,19 @@ func _loss_rows(box: Control, res: Dictionary) -> void:
 	var w: float = float(res.get("collateral_weight", 1.0))
 	var part := "" if w >= 0.999 else " (comptés à %d %%)" % int(round(w * 100.0))
 	var ok_n: int = int(res.get("contained", 0))                 # ensevelis sous un immeuble déjà perdu : ce n'est pas une bavure
+	# les civils des rues (très nombreux, ils courent dans toute la zone) ne pèsent dans le total que pour une part : leurs lignes à part
+	var amb: Dictionary = res.get("dead_amb", {})
+	var aw: float = float(res.get("amb_weight", 1.0))
+	var amb_street := int(amb.get("street", 0))
+	var amb_shot := int(amb.get("shot", 0))
+	var apart := "" if aw >= 0.999 else " (comptés à %d %%)" % int(round(aw * 100.0))
+	var apart_shot := "" if aw * w >= 0.999 else " (comptés à %d %%)" % int(round(aw * w * 100.0))
 	var rows := [
 		["dévorés dans un immeuble", "", int(dead.get("inside", 0))],
-		["dévorés dans la rue", "", int(dead.get("street", 0))],
-		["tués par vos tirs", part, int(dead.get("shot", 0))],
+		["dévorés dans la rue", "", int(dead.get("street", 0)) - amb_street],
+		["civils des rues dévorés", apart, amb_street],
+		["tués par vos tirs", part, int(dead.get("shot", 0)) - amb_shot],
+		["civils des rues tués par vos tirs", apart_shot, amb_shot],
 		["ensevelis sous un immeuble qui tenait encore", part, int(dead.get("razed", 0)) - ok_n],
 		["ensevelis sous un immeuble déjà perdu", part, ok_n],
 	]
@@ -622,6 +631,8 @@ func show_briefing() -> void:
 	if ctx.director.collateral_weight < 0.999 and ctx.director.collateral_counts:
 		# une seule ligne : le panneau tient tout juste dans 720 px de haut (voir _print_panel_fit du pilote automatique)
 		left.add_child(UiKit.label("Civils tués par vos tirs : comptés à %d %% dans ce total (score et étoiles : 100 %%)." % int(round(ctx.director.collateral_weight * 100.0)), 14, UiKit.DIM))
+	if ctx.director.amb_weight() < 0.999:
+		left.add_child(UiKit.label("Les civils des rues (nombreux) ne comptent que pour %d %% dans ce total, score compris." % int(round(ctx.director.amb_weight() * 100.0)), 14, UiKit.DIM))
 	# la règle du tireur, en une ligne (le détail est dans l'aide, touche H) ; le panneau est réduit au besoin par _fit_panel
 	left.add_child(UiKit.label("Raser un immeuble tue tous ses habitants : seulement s'il est déjà perdu (aide : H).", 14, UiKit.DIM))
 	# lieux stratégiques du secteur et foyer d'infection : une ligne chacun

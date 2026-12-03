@@ -8,7 +8,7 @@
   "style": "stade",
   "file": "stade"
  },
- "duration_s": 480,
+ "duration_s": 360,
  "max_civilians_lost": 85,
  "collateral_counts_as_lost": true,
  "orbit": {
@@ -25,21 +25,21 @@
  "start_infested_buildings": 0,
  "waves": [
   {
-   "t": 20,
+   "t": 15,
    "type": "streets",
    "count": 4,
    "r_min": 125,
    "r_max": 450
   },
   {
-   "t": 55,
+   "t": 38,
    "type": "streets",
    "count": 5,
    "r_min": 150,
    "r_max": 450
   },
   {
-   "t": 75,
+   "t": 51,
    "type": "assault",
    "count": 1,
    "radius": 350,
@@ -49,14 +49,14 @@
    "min_aim": 60
   },
   {
-   "t": 95,
+   "t": 64,
    "type": "metro",
    "count": 6,
    "r_min": 150,
    "r_max": 475
   },
   {
-   "t": 110,
+   "t": 74,
    "type": "special",
    "zt": "colossus",
    "count": 1,
@@ -64,14 +64,7 @@
    "r_max": 450
   },
   {
-   "t": 140,
-   "type": "streets",
-   "count": 7,
-   "r_min": 150,
-   "r_max": 475
-  },
-  {
-   "t": 150,
+   "t": 101,
    "type": "assault",
    "count": 1,
    "radius": 350,
@@ -81,21 +74,14 @@
    "min_aim": 60
   },
   {
-   "t": 190,
+   "t": 127,
    "type": "metro",
    "count": 7,
    "r_min": 150,
    "r_max": 500
   },
   {
-   "t": 235,
-   "type": "streets",
-   "count": 8,
-   "r_min": 150,
-   "r_max": 500
-  },
-  {
-   "t": 240,
+   "t": 160,
    "type": "assault",
    "count": 1,
    "radius": 350,
@@ -105,7 +91,7 @@
    "min_aim": 60
   },
   {
-   "t": 240,
+   "t": 167,
    "type": "special",
    "zt": "screamer",
    "count": 1,
@@ -113,14 +99,7 @@
    "r_max": 450
   },
   {
-   "t": 280,
-   "type": "metro",
-   "count": 8,
-   "r_min": 150,
-   "r_max": 500
-  },
-  {
-   "t": 310,
+   "t": 214,
    "type": "special",
    "zt": "colossus",
    "count": 1,
@@ -128,7 +107,7 @@
    "r_max": 450
   },
   {
-   "t": 330,
+   "t": 230,
    "type": "assault",
    "count": 1,
    "radius": 350,
@@ -138,21 +117,21 @@
    "min_aim": 60
   },
   {
-   "t": 335,
+   "t": 237,
    "type": "streets",
    "count": 9,
    "r_min": 150,
    "r_max": 500
   },
   {
-   "t": 385,
+   "t": 275,
    "type": "metro",
    "count": 9,
    "r_min": 150,
    "r_max": 500
   },
   {
-   "t": 390,
+   "t": 282,
    "type": "special",
    "zt": "alpha",
    "count": 1,
@@ -160,17 +139,7 @@
    "r_max": 450
   },
   {
-   "t": 400,
-   "type": "assault",
-   "count": 1,
-   "radius": 350,
-   "zombies": 6,
-   "progress": 0.3,
-   "min_occ": 60,
-   "min_aim": 60
-  },
-  {
-   "t": 435,
+   "t": 315,
    "type": "streets",
    "count": 10,
    "r_min": 150,
@@ -181,10 +150,13 @@
   "zombie_hp": 40,
   "runner_ratio": 0.2,
   "seek_ratio": 0.3,
-  "amb_target": 30,
-  "amb_spawn_s": 1.6,
-  "amb_fear_m": 45,
-  "amb_chase_m": 28,
+  "amb_target": 90,
+  "amb_spawn_s": 0.5,
+  "amb_fear_m": 60,
+  "amb_chase_m": 60,
+  "amb_follow_m": 120,
+  "amb_chase_s": 18,
+  "amb_lost_weight": 0.3,
   "eat_interval_s": 9.0,
   "flee_interval_s": 4.5,
   "turn_delay_s": 6.0,
@@ -221,7 +193,7 @@
   "title": "Protéger les tribunes jusqu'à l'aube",
   "text": "Moins de 70 civils perdus avant le lever du jour, et le foyer d'infection rasé."
  },
- "boss": {"t": 280, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1500, "site": {"x": -25.1, "z": 371.8}},
+ "boss": {"t": 190, "zombies": 50, "hp_mult": 4.0, "burst_s": 0.5, "points": 1500, "site": {"x": -25.1, "z": 371.8}},
  "max_active_objectives": 2,
  "objectives": [
   {
@@ -229,7 +201,7 @@
    "kind": "secondary",
    "type": "hold",
    "t": 30,
-   "duration": 90,
+   "duration": 80,
    "radius": 350,
    "min_occ": 60,
    "min_aim": 60,
@@ -255,7 +227,7 @@
    "id": "hunt_s1",
    "kind": "secondary",
    "type": "hunt",
-   "t": 135,
+   "t": 100,
    "duration": 70,
    "count": 30,
    "title": "Dégager les abords",
@@ -268,8 +240,8 @@
    "id": "intercept_s",
    "kind": "secondary",
    "type": "intercept",
-   "t": 205,
-   "duration": 90,
+   "t": 150,
+   "duration": 80,
    "count": 24,
    "allow": 3,
    "radius": 130,
@@ -285,8 +257,8 @@
    "id": "hold_s2",
    "kind": "secondary",
    "type": "hold",
-   "t": 290,
-   "duration": 100,
+   "t": 215,
+   "duration": 90,
    "radius": 350,
    "min_occ": 60,
    "min_aim": 60,
@@ -312,7 +284,7 @@
    "id": "hunt_s2",
    "kind": "secondary",
    "type": "hunt",
-   "t": 400,
+   "t": 285,
    "duration": 70,
    "count": 35,
    "title": "Dernière battue",
@@ -347,9 +319,9 @@
    "id": "h_chain",
    "kind": "hidden",
    "type": "chain",
-   "value": 70,
+   "value": 60,
    "title": "Série infernale",
-   "text": "Soixante-dix éliminations d'affilée sans bavure.",
+   "text": "Soixante éliminations d'affilée sans bavure.",
    "reward": {
     "points": 500
    }
@@ -358,9 +330,9 @@
    "id": "h_clean",
    "kind": "hidden",
    "type": "clean_run",
-   "value": 150,
+   "value": 110,
    "title": "Sans bavure",
-   "text": "Cent cinquante secondes sans victime collatérale.",
+   "text": "Cent dix secondes sans victime collatérale.",
    "reward": {
     "points": 400
    }
