@@ -587,9 +587,9 @@ func on_building_destroyed(b: int, occ_alive: int, zombies: int, was_lost: bool 
 			if ctx.score != null:
 				ctx.score.on_collateral(occ_alive, w)
 			_add_collateral(occ_alive, "razed", at, false, w)
-			ctx.say("building_lost", {"civ": occ_alive}, Lang.t("Nocturne 2-1 : immeuble détruit, %d civils sous les décombres.") % occ_alive, "alert")
+			ctx.say("building_lost", {"civ": occ_alive}, Lang.n("Nocturne 2-1 : immeuble détruit, %d civil sous les décombres.", "Nocturne 2-1 : immeuble détruit, %d civils sous les décombres.", occ_alive) % occ_alive, "alert")
 	else:
-		ctx.say("building_clear", {}, Lang.t("Nocturne 2-1 : immeuble détruit, %d infectés neutralisés.") % zombies, "info")
+		ctx.say("building_clear", {}, Lang.n("Nocturne 2-1 : immeuble détruit, %d infecté neutralisé.", "Nocturne 2-1 : immeuble détruit, %d infectés neutralisés.", zombies) % zombies, "info")
 	_check_thresholds()
 	if boss_state == "active" and b == boss_b:
 		_boss_down(zombies)

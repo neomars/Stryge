@@ -21,7 +21,7 @@ import extract  # noqa: E402
 
 LANGS = ["en", "es", "ru", "de"]
 FORMS = {"en": 2, "es": 2, "ru": 3, "de": 2}
-SPEC = re.compile(r"%(?:[-+ 0#]*\d*(?:\.\d+)?[sdfxXoc]|%)")
+SPEC = re.compile(r"%(?:[-+0#]*\d*(?:\.\d+)?[sdfxXoc]|%)")      # sans l'indicateur « espace » : « 60 % dans » est du texte, pas un format
 TOKEN = re.compile(r"\{[a-z_]+\}")
 
 

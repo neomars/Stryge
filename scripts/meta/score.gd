@@ -283,13 +283,15 @@ func _star(def: Dictionary, won: bool, total: int) -> Dictionary:
 			gap = Lang.n("Il manquait %d civil sauvé.", "Il manquait %d civils sauvés.", int(v) - d.saved) % (int(v) - d.saved)
 		"score_min":
 			ok = won and total >= int(v)
-			gap = Lang.t("Il manquait %d points.") % maxi(int(v) - total, 0)
+			var miss := maxi(int(v) - total, 0)
+			gap = Lang.n("Il manquait %d point.", "Il manquait %d points.", miss) % miss
 		"rating_min":
 			var need: String = str(def.get("value", "A"))
 			ok = won and RATINGS.find(rating_for(total)) >= RATINGS.find(need)
 			var targets: Array = ctx.mission.get("score_targets", [])
 			var idx: int = RATINGS.find(need) - 1
-			gap = Lang.t("Il manquait %d points pour la note %s.") % [maxi(int(targets[idx]) - total, 0), need] if idx >= 0 and idx < targets.size() else ""
+			var miss_r := maxi(int(targets[idx]) - total, 0) if idx >= 0 and idx < targets.size() else 0
+			gap = Lang.n("Il manquait %d point pour la note %s.", "Il manquait %d points pour la note %s.", miss_r) % [miss_r, need] if idx >= 0 and idx < targets.size() else ""
 		"objective":
 			ok = ctx.objectives != null and ctx.objectives.is_done(str(def.get("id", "")))
 			gap = Lang.t("Objectif non réussi.")

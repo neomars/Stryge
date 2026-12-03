@@ -255,7 +255,8 @@ func can_buy(id: String) -> Dictionary:
 	if grade_index() < int(nl["grade"]):
 		return {"ok": false, "why": Lang.t("grade requis : %s") % defs.grades[int(nl["grade"])]["name"]}
 	if credits < int(nl["cost"]):
-		return {"ok": false, "why": Lang.t("il manque %d crédits") % (int(nl["cost"]) - credits)}
+		var lack := int(nl["cost"]) - credits
+		return {"ok": false, "why": Lang.n("il manque %d crédit", "il manque %d crédits", lack) % lack}
 	return {"ok": true, "why": ""}
 
 
@@ -328,7 +329,8 @@ func can_buy_cosmetic(id: String) -> Dictionary:
 	if grade_index() < int(u.get("grade", 0)):
 		return {"ok": false, "why": Lang.t("grade requis : %s") % defs.grades[int(u.get("grade", 0))]["name"]}
 	if credits < int(u["cost"]):
-		return {"ok": false, "why": Lang.t("il manque %d crédits") % (int(u["cost"]) - credits)}
+		var lack := int(u["cost"]) - credits
+		return {"ok": false, "why": Lang.n("il manque %d crédit", "il manque %d crédits", lack) % lack}
 	return {"ok": true, "why": ""}
 
 
