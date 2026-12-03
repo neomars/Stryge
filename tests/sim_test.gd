@@ -29,6 +29,7 @@ const Mutators := preload("res://scripts/meta/mutators.gd")
 const Daily := preload("res://scripts/meta/daily.gd")
 const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Lang := preload("res://scripts/core/lang.gd")
 
 var failures := 0
 var n_bots := 4
@@ -46,6 +47,7 @@ var lot7_only := false           # --lot7 : seulement les essais de la priorité
 var lot8_only := false           # --lot8 : seulement les essais du lot 8 (zone réduite, cadence par arme, métro, civils de la rue, carrés rouges)
 var lot9_only := false           # --lot9 : seulement les essais du lot 9 (lieux stratégiques, foyer d'infection, Recrue à moitié moins d'infectés)
 var lot10_only := false          # --lot10 : seulement les essais du lot 10 (parties plus courtes, vagues éparpillées, rues peuplées de civils qui fuient)
+var lot11_only := false          # --lot11 : seulement les essais du lot 11 (langues, mise à jour depuis GitHub)
 var probe8 := false              # --probe8 : mesure (sans verdict) du comportement de la foule dans le secteur --sector sur --secs secondes
 var probe_secs := 120.0
 var lot5_only := false          # --lot5 : ne lance que les tests des mutateurs, spéciaux, appuis et modes de jeu (itération rapide)
@@ -185,6 +187,8 @@ func _initialize() -> void:
 			lot9_only = true
 		elif a == "--lot10":
 			lot10_only = true
+		elif a == "--lot11":
+			lot11_only = true
 		elif a == "--probe8":
 			probe8 = true
 		elif a.begins_with("--secs="):
@@ -221,6 +225,11 @@ func _process(_delta: float) -> bool:
 	if probe8:
 		_probe8()
 		quit(0)
+		return true
+	if lot11_only:
+		_test_lot11()
+		print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
+		quit(1 if failures > 0 else 0)
 		return true
 	if lot10_only:
 		_test_lot10()
@@ -279,6 +288,7 @@ func _process(_delta: float) -> bool:
 	_test_lot8()
 	_test_lot9()
 	_test_lot10()
+	_test_lot11()
 	_test_idle_game()
 	_test_bot_games()
 	print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
@@ -5267,3 +5277,181 @@ func _lot10_game() -> void:
 	_check(max_fear >= 4 and cr.amb_out >= 40,
 			"les civils détalent (jusqu'à %d en fuite en même temps) et %d atteignent une sortie ; dévorés dans la rue : %d (%d pertes comptées sur %d)" % [max_fear, cr.amb_out, int(d.dead_amb["street"]), d.lost, d.max_lost])
 	_check(ms < 40.0, "la foule reste légère malgré les poursuites : %.1f ms par pas de simulation en moyenne" % ms)
+
+
+# ---------------------------------------------------------------- lot 11 : langues
+
+func _lot11_read(path: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if d is Dictionary else {}
+
+
+func _test_lot11() -> void:
+	print("# lot 11 : langues")
+	if Engine.has_meta("pnc_lang"):
+		Engine.remove_meta("pnc_lang")
+	_lot11_tables()
+	_lot11_choice()
+	_lot11_plurals()
+	_lot11_data()
+	_lot11_format()
+	Lang.use("fr")                                  # les autres essais se déroulent en français
+
+
+## Les quatre tables contiennent les mêmes textes, tous traduits, et la langue en cours les applique.
+func _lot11_tables() -> void:
+	var nuit := {"en": "Endless Night", "es": "Noche interminable", "ru": "Бесконечная ночь", "de": "Endlose Nacht"}
+	var ref := _lot11_read("res://data/lang/en.json")
+	var ref_t: Dictionary = ref.get("t", {})
+	var ref_n: Dictionary = ref.get("n", {})
+	_check(ref_t.size() >= 1000, "la table anglaise a plus de mille textes (%d)" % ref_t.size())
+	for c in ["en", "es", "ru", "de"]:
+		var tab := _lot11_read("res://data/lang/%s.json" % c)
+		var t: Dictionary = tab.get("t", {})
+		var n: Dictionary = tab.get("n", {})
+		_check(t.size() == ref_t.size() and n.size() == ref_n.size(),
+				"[%s] mêmes textes que la table anglaise (%d textes, %d pluriels)" % [c, t.size(), n.size()])
+		var empty := 0
+		for k in t:
+			if str(t[k]) == "":
+				empty += 1
+		for k in n:
+			var forms: Array = n[k]
+			if forms.size() != (3 if c == "ru" else 2) or forms.has(""):
+				empty += 1
+		_check(empty == 0, "[%s] aucune traduction vide, et le bon nombre de formes de pluriel" % c)
+		Lang.use(c)
+		_check(Lang.code == c and Lang.t("Nuit blanche") == str(nuit[c]), "[%s] « Nuit blanche » devient « %s »" % [c, str(nuit[c])])
+		_check(Lang.t("Un texte que personne n'a jamais traduit") == "Un texte que personne n'a jamais traduit",
+				"[%s] un texte sans traduction reste en français" % c)
+	Lang.use("fr")
+	_check(Lang.t("Nuit blanche") == "Nuit blanche" and Lang.has_voices(), "en français : le texte est rendu tel quel et la radio parle")
+	Lang.use("xx")
+	_check(Lang.code == "fr", "une langue inconnue donne le français")
+	Lang.use("de")
+	_check(not Lang.has_voices(), "en allemand, la radio n'a que son texte (voix enregistrées en français)")
+	_check(Lang.name_of() == "Deutsch" and Lang.name_of("ru") == "Русский" and Lang.name_of("fr") == "Français", "chaque langue porte son propre nom")
+
+
+## Ordre de priorité du choix : --lang, choix fait en jeu, réglage du profil, français pour les essais.
+func _lot11_choice() -> void:
+	_check(Lang.start({"lang": "ru"}, "") == "ru", "--lang=ru choisit le russe")
+	_check(Lang.start({"lang": "ES"}, "") == "es", "le code de langue n'est pas sensible à la casse")
+	_check(Lang.start({}, "") == "fr", "sans profil ni option, les essais restent en français (et ignorent la langue du système)")
+	_check(Lang.start({"lang": "klingon"}, "") == "fr", "un code inconnu donne le français")
+	var path := "user://pnc_test_lang_profile.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"settings": {"lang": "de"}}))
+	f.close()
+	_check(Lang.saved(path) == "de", "le profil retient la langue choisie")
+	_check(Lang.start({}, path) == "de", "le réglage du profil est repris au démarrage")
+	_check(Lang.start({"lang": "en"}, path) == "en", "l'option --lang l'emporte sur le profil")
+	Engine.set_meta("pnc_lang", "es")
+	_check(Lang.start({"lang": "en"}, path) == "es", "le choix fait en jeu l'emporte (la scène est rechargée à chaque changement)")
+	Engine.remove_meta("pnc_lang")
+	Lang.use("fr")
+	_check(Lang.saved("user://pnc_test_lang_absent.json") == "" and Lang.saved("") == "", "sans fichier de profil : aucune langue enregistrée")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# la préférence du profil est enregistrée et relue par la classe Profile
+	var prof = _new_profile("user://pnc_test_lang_profile2.json")
+	prof.settings["lang"] = "ru"
+	_check(prof.save(), "le profil s'enregistre avec la langue choisie")
+	var back = _new_profile("user://pnc_test_lang_profile2.json")
+	back.load_file()
+	_check(str(back.settings.get("lang", "")) == "ru", "la langue enregistrée est relue par le profil")
+	for ext in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pnc_test_lang_profile2.json" + ext))
+
+
+## Pluriels : une forme en français (0 et 1 au singulier), deux en anglais, espagnol, allemand, trois en russe.
+func _lot11_plurals() -> void:
+	Lang.use("fr")
+	_check(Lang.n("%d civil", "%d civils", 0) == "%d civil" and Lang.n("%d civil", "%d civils", 1) == "%d civil" and Lang.n("%d civil", "%d civils", 2) == "%d civils",
+			"français : 0 et 1 au singulier, 2 et plus au pluriel")
+	for c in ["en", "es", "de"]:
+		Lang.use(c)
+		_check(Lang.plural_index(0) == 1 and Lang.plural_index(1) == 0 and Lang.plural_index(2) == 1 and Lang.plural_index(21) == 1,
+				"[%s] 1 au singulier, 0 et le reste au pluriel" % c)
+	Lang.use("ru")
+	var expect := {0: 2, 1: 0, 2: 1, 3: 1, 4: 1, 5: 2, 10: 2, 11: 2, 12: 2, 13: 2, 14: 2, 15: 2, 20: 2, 21: 0, 22: 1, 24: 1, 25: 2,
+			100: 2, 101: 0, 102: 1, 111: 2, 112: 2, 121: 0, 1000: 2}
+	var bad: Array = []
+	for k in expect:
+		if Lang.plural_index(int(k)) != int(expect[k]):
+			bad.append("%d -> %d" % [int(k), Lang.plural_index(int(k))])
+	_check(bad.is_empty(), "russe : 1, 21... / 2-4, 22-24... / 0, 5-20, 25... (11 à 14 au pluriel général) %s" % str(bad))
+	# chaque pluriel des tables rend la forme prévue pour ce nombre
+	for c in ["en", "es", "ru", "de"]:
+		Lang.use(c)
+		var nn: Dictionary = _lot11_read("res://data/lang/%s.json" % c).get("n", {})
+		var ok := nn.size() > 0
+		for key in nn:
+			var forms: Array = nn[key]
+			for count in [0, 1, 2, 3, 5, 11, 21, 22, 100]:
+				var want := str(forms[mini(Lang.plural_index(int(count)), forms.size() - 1)])
+				if Lang.n(str(key), str(key), int(count)) != want:
+					ok = false
+		_check(ok, "[%s] Lang.n rend la bonne forme pour chacun des %d textes à pluriel" % [c, nn.size()])
+	Lang.use("ru")
+	var one: String = Lang.n("il manque %d crédit", "il manque %d crédits", 1) % 1
+	var few: String = Lang.n("il manque %d crédit", "il manque %d crédits", 3) % 3
+	var many: String = Lang.n("il manque %d crédit", "il manque %d crédits", 7) % 7
+	_check(one.contains("1 кредита") and few.contains("3 кредитов") and many.contains("7 кредитов"), "russe : « %s » / « %s » / « %s »" % [one, few, many])
+	Lang.use("en")
+	_check((Lang.n("il manque %d crédit", "il manque %d crédits", 1) % 1).contains("1 credit short")
+			and (Lang.n("il manque %d crédit", "il manque %d crédits", 4) % 4).contains("4 credits short"), "anglais : « 1 credit short » / « 4 credits short »")
+
+
+## Les fichiers de données sont traduits à la lecture, sans toucher aux identifiants ni aux nombres.
+func _lot11_data() -> void:
+	var names := {"fr": "Brouillard", "en": "Fog", "es": "Niebla", "ru": "Туман", "de": "Nebel"}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		var raw := _lot11_read("res://data/mutators.json")
+		var tree = Lang.data("mutators", raw)
+		var fog: Dictionary = {}
+		for m in (tree as Dictionary).get("mutators", []):
+			if str((m as Dictionary).get("id", "")) == "fog":
+				fog = m
+		_check(str(fog.get("id", "")) == "fog" and str(fog.get("name", "")) == str(names[c]) and float(fog.get("bonus", 0.0)) == 0.12,
+				"[%s] le mutateur « fog » s'appelle « %s » (identifiant et bonus inchangés)" % [c, str(names[c])])
+		if c != "fr":
+			_check(str(fog.get("text", "")) != "" and not str(fog.get("text", "")).contains("Un air humide"), "[%s] son texte est traduit" % c)
+	# la radio : atomes « voix|texte affiché », étiquettes des interlocuteurs et valeurs des gabarits
+	Lang.use("en")
+	var radio = Lang.data("radio_script", _lot11_read("res://data/radio_script.json"))
+	var sp: Dictionary = radio.get("speakers", {})
+	_check(str((sp.get("tireur", {}) as Dictionary).get("label", "")) == "GUNNER" and str((sp.get("base", {}) as Dictionary).get("label", "")) == "LUTÈCE",
+			"radio : l'étiquette du tireur est traduite, l'indicatif de la base est conservé")
+	var dirs: Array = (radio.get("slots", {}) as Dictionary).get("dir", {}).get("values", [])
+	_check(dirs.size() == 8 and str(dirs[0]) == "north" and str(dirs[2]) == "east", "radio : les huit directions sont traduites (%s)" % str(dirs))
+	# sans traduction (français), l'arbre est rendu tel quel
+	Lang.use("fr")
+	var same = Lang.data("mutators", _lot11_read("res://data/mutators.json"))
+	_check(str(((same as Dictionary)["mutators"] as Array)[0]["name"]) == "Brouillard", "en français, les données ne changent pas")
+
+
+## Nombres, décimales, rangs et dates dans chaque langue.
+func _lot11_format() -> void:
+	var sep := {"fr": " ", "en": ",", "es": ".", "ru": " ", "de": "."}
+	var ordn := {"fr": ["1er", "2e", "3e"], "en": ["1st", "2nd", "3rd"], "es": ["1.º", "2.º", "3.º"], "ru": ["1-е", "2-е", "3-е"], "de": ["1.", "2.", "3."]}
+	var long_date := {"fr": "23 novembre 2026", "en": "November 23, 2026", "es": "23 de noviembre de 2026", "ru": "23 ноября 2026 г.", "de": "23. November 2026"}
+	var short_date := {"fr": "23 nov.", "en": "Nov 23", "es": "23 nov.", "ru": "23 нояб.", "de": "23. Nov."}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		var sp := str(sep[c])
+		_check(Lang.thousands(12345) == "12" + sp + "345" and Lang.thousands(1000) == "1" + sp + "000" and Lang.thousands(999) == "999" and Lang.thousands(1234567) == "1" + sp + "234" + sp + "567",
+				"[%s] milliers : %s" % [c, Lang.thousands(1234567)])
+		_check(Lang.thousands(-1234567) == "-1" + sp + "234" + sp + "567" and Lang.thousands(0) == "0", "[%s] nombres négatifs et zéro : %s" % [c, Lang.thousands(-1234567)])
+		_check(Lang.dec("1.5") == ("1.5" if c == "en" else "1,5"), "[%s] séparateur décimal : %s" % [c, Lang.dec("1.5")])
+		var o: Array = ordn[c]
+		_check(Lang.ordinal(1) == str(o[0]) and Lang.ordinal(2) == str(o[1]) and Lang.ordinal(3) == str(o[2]), "[%s] rangs : %s %s %s" % [c, Lang.ordinal(1), Lang.ordinal(2), Lang.ordinal(3)])
+		_check(Lang.date("2026-11-23") == str(long_date[c]), "[%s] date longue : %s" % [c, Lang.date("2026-11-23")])
+		_check(Lang.date("2026-11-23", true) == str(short_date[c]), "[%s] date courte : %s" % [c, Lang.date("2026-11-23", true)])
+		_check(Lang.date("pas une date") == "pas une date" and Lang.date("2026-13-40") != "", "[%s] une date illisible ne casse rien" % c)
+	Lang.use("en")
+	_check(Lang.ordinal(11) == "11th" and Lang.ordinal(12) == "12th" and Lang.ordinal(13) == "13th" and Lang.ordinal(21) == "21st" and Lang.ordinal(22) == "22nd" and Lang.ordinal(23) == "23rd" and Lang.ordinal(101) == "101st",
+			"anglais : 11th, 12th, 13th mais 21st, 22nd, 23rd")
+	Lang.use("fr")
+	_check(Lang.date("2026-12-01") == "1er décembre 2026", "français : le premier du mois s'écrit « 1er »")

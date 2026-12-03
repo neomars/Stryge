@@ -1,6 +1,8 @@
 extends RefCounted
 ## Pilote automatique de développement : déroule un scénario et enregistre des captures d'écran.
 ## Lancement : godot --path . -- --autopilot=demo --out=/tmp/pnc_shots
+## Sans écran (compilation GitHub) : --noshots remplace chaque capture par le contrôle de taille du panneau ouvert (« DÉBORDE » s'il dépasse la fenêtre) ;
+## --lang=xx joue le scénario dans une langue (fr, en, es, ru, de).
 
 const Daily := preload("res://scripts/meta/daily.gd")
 
@@ -25,6 +27,10 @@ func setup(p_game, args: Dictionary) -> void:
 
 
 func _shot(name: String) -> void:
+	if _args.has("noshots"):
+		# sans rendu (contrôle de la compilation GitHub, dans chaque langue) : pas de capture, mais on vérifie que le panneau tient dans la fenêtre
+		_print_panel_fit(name)
+		return
 	var path := "%s/%s.png" % [out_dir, name]
 	game.capture(path)
 	print("[autopilot] capture %s (t=%.1f)" % [path, _t])
