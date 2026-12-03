@@ -1,15 +1,20 @@
 name: Compilation (exe, deb, dmg)
 
 # Manuel : onglet Actions > « Compilation » > Run workflow (les fichiers sont dans les « Artifacts » de l'exécution).
-# Sur une étiquette « vX.Y.Z » (qui doit correspondre à config/version de project.godot) : en plus, une Release GitHub
-# est créée avec les trois fichiers et leurs empreintes SHA-256.
+# Sur une étiquette « v » ou « V » suivie de n'importe quel numéro (v1.3.0, V2, v1.4.0-beta1) : en plus, une Release GitHub
+# est créée avec les trois fichiers et leurs empreintes SHA-256. Le numéro est celui de l'étiquette : il est écrit dans
+# project.godot et export_presets.cfg au début de la compilation, sans rien modifier dans le dépôt.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "V*"]
   workflow_dispatch:
     inputs:
       test_args:
         description: "Mesure sans export : options du lanceur d'essais (ex. --botsonly --bots=16 --sector=mission_02 --level=veteran). Vide : compilation complète."
+        required: false
+        default: ""
+      version:
+        description: "Numéro de série à donner au jeu, avec le v (v1.3.0, V2, v1.4.0-beta1...). Vide : celui de project.godot. Seule une étiquette publie une Release."
         required: false
         default: ""
 
@@ -50,17 +55,53 @@ jobs:
 
       - name: Version du jeu
         id: ver
+        env:
+          LC_ALL: C
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
-          v=$(sed -nE 's/^config\/version="([^"]+)".*/\1/p' project.godot)
-          [ -n "$v" ] || { echo "config/version absent de project.godot"; exit 1; }
-          for k in application/version application/short_version; do
-            grep -q "^$k=\"$v\"" export_presets.cfg || { echo "$k n'est pas $v dans export_presets.cfg"; exit 1; }
-          done
-          grep -q "^application/file_version=\"$v.0\"" export_presets.cfg || { echo "file_version n'est pas $v.0"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
-            echo "l'étiquette $GITHUB_REF_NAME ne correspond pas à la version v$v de project.godot"; exit 1
+          # Le numéro de série est celui de l'étiquette (« v » ou « V » suivi d'un numéro quelconque : v1.3.0, V2, v1.4.0-beta1) ou, pour un
+          # lancement à la main, celui de la case « version ». Il est écrit dans project.godot et export_presets.cfg avant l'export : rien à
+          # modifier dans le dépôt pour changer de version. Sans étiquette ni case, on garde la version du dépôt (qui doit être cohérente).
+          need() { grep -qxF -- "$1" "$2" || { echo "non écrit dans $2 : $1"; exit 1; }; }
+          tag=""
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; elif [ -n "$INPUT_VERSION" ]; then tag="$INPUT_VERSION"; fi
+          if [ -n "$tag" ]; then
+            v="${tag#[vV]}"
+            if [ "$v" = "$tag" ] || ! [[ "$v" =~ ^[0-9]([0-9A-Za-z.-]*[0-9A-Za-z])?$ ]]; then
+              echo "numéro de série « $tag » refusé : il faut un v (ou V) suivi d'un numéro qui commence par un chiffre, avec des lettres, des chiffres, des points et des tirets seulement (v1.3.0, V2, v1.4.0-beta1)"; exit 1
+            fi
+            # Windows veut quatre nombres (de 0 à 65535) et macOS trois : on prend les nombres du début du numéro, complétés par des zéros
+            IFS=. read -r -a parts <<< "$(printf '%s' "$v" | grep -oE '^[0-9]+(\.[0-9]+){0,3}')"
+            nums=()
+            for i in 0 1 2 3; do
+              p="${parts[$i]:-0}"
+              if [ "${#p}" -gt 5 ]; then x=65535; else x=$((10#$p)); [ "$x" -le 65535 ] || x=65535; fi
+              nums+=("$x")
+            done
+            win="${nums[0]}.${nums[1]}.${nums[2]}.${nums[3]}"
+            mac="${nums[0]}.${nums[1]}.${nums[2]}"
+            sed -i -E "s#^config/version=\".*\"#config/version=\"$v\"#" project.godot
+            sed -i -E \
+              -e "s#^application/file_version=\".*\"#application/file_version=\"$win\"#" \
+              -e "s#^application/product_version=\".*\"#application/product_version=\"$win\"#" \
+              -e "s#^application/short_version=\".*\"#application/short_version=\"$mac\"#" \
+              -e "s#^application/version=\".*\"#application/version=\"$mac\"#" export_presets.cfg
+            need "config/version=\"$v\"" project.godot
+            need "application/file_version=\"$win\"" export_presets.cfg
+            need "application/product_version=\"$win\"" export_presets.cfg
+            need "application/short_version=\"$mac\"" export_presets.cfg
+            need "application/version=\"$mac\"" export_presets.cfg
+            echo "Numéro de série « $tag » : jeu $v, Windows $win, macOS $mac"
+          else
+            v=$(sed -nE 's/^config\/version="([^"]+)".*/\1/p' project.godot)
+            [ -n "$v" ] || { echo "config/version absent de project.godot"; exit 1; }
+            for k in application/version application/short_version; do
+              grep -q "^$k=\"$v\"" export_presets.cfg || { echo "$k n'est pas $v dans export_presets.cfg"; exit 1; }
+            done
+            grep -q "^application/file_version=\"$v.0\"" export_presets.cfg || { echo "file_version n'est pas $v.0"; exit 1; }
           fi
+          grep -nE '^(config/version|application/(version|short_version|file_version|product_version))=' project.godot export_presets.cfg
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "Version : $v"
 
