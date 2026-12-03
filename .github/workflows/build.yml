@@ -7,6 +7,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      test_args:
+        description: "Mesure sans export : options du lanceur d'essais (ex. --botsonly --bots=16 --sector=mission_02 --level=veteran). Vide : compilation complète."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -24,13 +29,19 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
       - name: Suite d'essais
+        env:
+          TEST_ARGS: ${{ github.event.inputs.test_args }}
         run: |
           set -o pipefail
-          timeout 3000 godot --headless --path . -s tests/sim_test.gd 2>&1 | tee tests.log
+          # TEST_ARGS n'est renseigné que par un lancement à la main : le lanceur reçoit alors ces options (mesures du robot, un seul lot...)
+          args=()
+          if [ -n "$TEST_ARGS" ]; then args=(-- $TEST_ARGS); fi
+          timeout 3000 godot --headless --path . -s tests/sim_test.gd "${args[@]}" 2>&1 | tee tests.log
           tail -n 3 tests.log
 
   export:
     name: Export Windows / Linux / macOS et paquet .deb
+    if: ${{ !github.event.inputs.test_args }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.ver.outputs.version }}

@@ -45,6 +45,7 @@ var bot_seed0 := 1914           # --seed0=N : première graine des parties du ro
 var lot7_only := false           # --lot7 : seulement les essais de la priorité urgente, de l'immeuble rouge et du viseur assisté
 var lot8_only := false           # --lot8 : seulement les essais du lot 8 (zone réduite, cadence par arme, métro, civils de la rue, carrés rouges)
 var lot9_only := false           # --lot9 : seulement les essais du lot 9 (lieux stratégiques, foyer d'infection, Recrue à moitié moins d'infectés)
+var lot10_only := false          # --lot10 : seulement les essais du lot 10 (parties plus courtes, vagues éparpillées, rues peuplées de civils qui fuient)
 var probe8 := false              # --probe8 : mesure (sans verdict) du comportement de la foule dans le secteur --sector sur --secs secondes
 var probe_secs := 120.0
 var lot5_only := false          # --lot5 : ne lance que les tests des mutateurs, spéciaux, appuis et modes de jeu (itération rapide)
@@ -182,6 +183,8 @@ func _initialize() -> void:
 			lot8_only = true
 		elif a == "--lot9":
 			lot9_only = true
+		elif a == "--lot10":
+			lot10_only = true
 		elif a == "--probe8":
 			probe8 = true
 		elif a.begins_with("--secs="):
@@ -218,6 +221,11 @@ func _process(_delta: float) -> bool:
 	if probe8:
 		_probe8()
 		quit(0)
+		return true
+	if lot10_only:
+		_test_lot10()
+		print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
+		quit(1 if failures > 0 else 0)
 		return true
 	if lot9_only:
 		_test_lot9()
@@ -270,6 +278,7 @@ func _process(_delta: float) -> bool:
 	_test_urgent_assist()
 	_test_lot8()
 	_test_lot9()
+	_test_lot10()
 	_test_idle_game()
 	_test_bot_games()
 	print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
@@ -3864,7 +3873,9 @@ func _run_bot(seed_v: int, verbose: bool) -> Dictionary:
 			"stars": int(res.get("n_stars", 0)), "chain_best": int(ctx.score.st["chain_best"]),
 			"sub": int(res.get("subtotal", 0)), "prot": int(ctx.score.st["protected"]), "acc": float(res.get("accuracy", 0.0)),
 			"obj": ctx.objectives.count_done("secondary"), "hid": ctx.objectives.count_done("hidden"),
-			"obj_pts": int(ctx.score.st["obj_points"])}
+			"obj_pts": int(ctx.score.st["obj_points"]),
+			"amb_eaten": int(d.dead_amb["street"]), "amb_shot": int(d.dead_amb["shot"]), "amb_out": ctx.crowd.amb_out,
+			"lost_in": int(d.lost_by["inside"]), "lost_street": int(d.lost_by["street"]), "lost_shot": int(d.lost_by["shot"])}
 
 
 ## Durée de tenue de chaque secteur (ou de la mission --mfile) sans aucune intervention, sur six villes de graines différentes.
@@ -3995,8 +4006,9 @@ func _test_bot_games() -> void:
 		sum_lost += int(r["lost"])
 		if r["state"] == "won":
 			wins += 1
-		print("   graine %d : %s à t=%.0f s — perdus %d (dévorés %d, collatéral %d), sauvés %d, tués %d, immeubles détruits %d, coups %d, score %d (%s, %d étoile%s, série max %d ; combat %d, protégés %d, précision %d %% ; objectifs %d/5 + %d cachés = %d pts ; spéciaux %s)  [%d ms]" % [
-				bot_seed0 + i * 31, r["state"], r["t"], r["lost"], r["eaten"], r["collateral"], r["saved"], r["kills"],
+		print("   graine %d : %s à t=%.0f s — perdus %d (immeubles %d, rue %d, tirs %d ; dévorés %d, collatéral %d), civils des rues : %d dévorés, %d tués, %d sortis ; sauvés %d, tués %d, immeubles détruits %d, coups %d, score %d (%s, %d étoile%s, série max %d ; combat %d, protégés %d, précision %d %% ; objectifs %d/5 + %d cachés = %d pts ; spéciaux %s)  [%d ms]" % [
+				bot_seed0 + i * 31, r["state"], r["t"], r["lost"], r["lost_in"], r["lost_street"], r["lost_shot"], r["eaten"], r["collateral"],
+				r["amb_eaten"], r["amb_shot"], r["amb_out"], r["saved"], r["kills"],
 				r["destroyed"], r["shots"], r["score"], r["rating"], r["stars"], "s" if r["stars"] > 1 else "", r["chain_best"],
 				r["sub"], r["prot"], int(100.0 * r["acc"]), r["obj"], r["hid"], r["obj_pts"], r["spec"], Time.get_ticks_msec() - t_ms])
 	print("   victoires : %d / %d (la meilleure partie tient %.0f s sur %.0f)" % [wins, n_bots, best_t, float(ctx_duration())])
@@ -4055,8 +4067,9 @@ func _probe8() -> void:
 						herd += 1
 				if p.alive and not ctx.in_zone(p.pos, 5.0):
 					out_z += 1
-			print("  t=%3.0f  zombies %3d (chasse %2d, erre %2d, porte %2d, poursuite %2d, groupes %2d)  civils des rues %2d  évacués %d  perdus %d/%d (dedans %d, rue %d, tirs %d)  sauvés %d  dehors %d" % [
-					dd.t, cr.n_zombies, hunt, wand, siege, chase, herd, cr.n_amb, cr.n_civils, dd.lost, dd.max_lost,
+			print("  t=%3.0f  zombies %3d (chasse %2d, erre %2d, porte %2d, poursuite %2d, groupes %2d)  civils des rues %3d (dévorés %d, tués %d, sortis %d)  à protéger %d  perdus %d/%d (dedans %d, rue %d, tirs %d)  sauvés %d  dehors %d" % [
+					dd.t, cr.n_zombies, hunt, wand, siege, chase, herd, cr.n_amb, int(dd.dead_amb["street"]), int(dd.dead_amb["shot"]), cr.amb_out,
+					cr.n_civils, dd.lost, dd.max_lost,
 					int(dd.lost_by["inside"]), int(dd.lost_by["street"]), int(dd.lost_by["shot"]), dd.saved, out_z])
 			if out_z > 0 and i < 400:
 				for p in cr.pool:
@@ -4106,9 +4119,13 @@ func _lot8_data() -> void:
 				bad.append("%s : objectif hors zone (%s)" % [tag, str(o.get("id", ""))])
 		var r: Dictionary = m["rules"]
 		var sr := float(r.get("seek_ratio", 1.0))
-		if sr <= 0.0 or sr > 0.5 or float(r.get("amb_target", 0.0)) < 20.0 or float(r.get("amb_spawn_s", 0.0)) <= 0.0:
+		# les rues sont très peuplées (90 civils au moins, une sortie d'immeuble toutes les 0,5 s au plus), ils voient les infectés de loin, qui les
+		# poursuivent de loin, et leur perte ne pèse que pour une part du seuil (lot 10)
+		if sr <= 0.0 or sr > 0.5 or float(r.get("amb_target", 0.0)) < 90.0 or float(r.get("amb_spawn_s", 9.0)) > 0.6 or float(r.get("amb_spawn_s", 0.0)) <= 0.0 \
+				or float(r.get("amb_fear_m", 0.0)) < 50.0 or float(r.get("amb_chase_m", 0.0)) < 50.0 or float(r.get("amb_follow_m", 0.0)) < float(r.get("amb_chase_m", 0.0)) \
+				or float(r.get("amb_chase_s", 0.0)) < 10.0 or float(r.get("amb_lost_weight", 0.0)) <= 0.0 or float(r.get("amb_lost_weight", 2.0)) > 1.0:
 			bad.append("%s : règles de la foule (seek %.2f, civils des rues %s)" % [tag, sr, str(r.get("amb_target"))])
-	_check(bad.is_empty(), "5 missions : zone de 600 m, orbite à 200 m au moins, vagues et objectifs dans la zone, 3 groupes du métro au moins, peu de chercheurs de porte, civils des rues %s" % (str(bad) if not bad.is_empty() else ""))
+	_check(bad.is_empty(), "5 missions : zone de 600 m, orbite à 200 m au moins, vagues et objectifs dans la zone, 3 groupes du métro au moins, peu de chercheurs de porte, rues très peuplées de civils qui voient et fuient les infectés %s" % (str(bad) if not bad.is_empty() else ""))
 
 
 ## Rechargement propre à chaque arme : changer d'arme n'attend jamais celle qu'on quitte.
@@ -4259,7 +4276,25 @@ func _lot8_seek() -> void:
 	_check(got >= 4 and tagged == got and hunting == tagged, "un groupe d'objectif (%d infectés) vise toujours un immeuble (%d)" % [tagged, hunting])
 
 
-## Groupes du métro : ils sortent ensemble d'une bouche et errent ensemble.
+## Étalement d'un groupe : plus grande distance d'un membre vivant au centre du groupe (m) ; 0 s'il n'en reste aucun.
+func _spread8(members: Array) -> float:
+	var cen := Vector2.ZERO
+	var n := 0
+	for p in members:
+		if p.alive:
+			cen += p.pos
+			n += 1
+	if n == 0:
+		return 0.0
+	cen /= float(n)
+	var sp := 0.0
+	for p in members:
+		if p.alive:
+			sp = maxf(sp, p.pos.distance_to(cen))
+	return sp
+
+
+## Groupes du métro : ils sortent ensemble d'une bouche et errent dans la même zone, mais éparpillés : chacun a sa destination (lot 10).
 func _lot8_herds() -> void:
 	for sid in ["mission_01", "mission_04"]:
 		var c = _make_sector_world(sid)
@@ -4267,7 +4302,7 @@ func _lot8_herds() -> void:
 		c.director.waves = []
 		var cr = c.crowd
 		var mt: Array = c.director.metro_list()
-		var groups: Array = []                               # un groupe errant et un groupe d'errants isolés à chacune des 8 bouches
+		var groups: Array = []                               # un groupe errant à chacune des 8 bouches
 		for node in mt:
 			var at: Vector2 = c.city.nodes[node]
 			var before: Array = []
@@ -4279,38 +4314,48 @@ func _lot8_herds() -> void:
 			for p in cr.pool:
 				if p.alive and p.kind == Crowd.K_ZOMBIE and p.herd > 0 and not before.has(p.id):
 					herd.append(p)
-			var solo: Array = []
-			var adj: Array = cr.graph.adj[node]
-			for i in 6:
-				var e: int = adj[i % adj.size()]
-				var zs = cr.spawn_zombie(e, 0.05 if cr.graph.ea[e] == node else 0.95)
-				if zs != null:
-					zs.seeker = false
-					solo.append(zs)
-			groups.append({"node": node, "at": at, "got": got, "herd": herd, "solo": solo})
+			groups.append({"node": node, "at": at, "got": got, "herd": herd})
 		var g0: Dictionary = groups[0]
 		var near := true
 		var same := true
 		var no_seek := true
 		for p in g0["herd"]:
-			if p.pos.distance_to(g0["at"]) > 15.0:
+			if p.pos.distance_to(g0["at"]) > 30.0:
 				near = false
 			if p.herd != g0["herd"][0].herd:
 				same = false
 			if p.seeker:
 				no_seek = false
+		var out_spread := 0.0
+		for g in groups:
+			out_spread += _spread8(g["herd"])
+		out_spread /= float(groups.size())
 		for k in 30:
 			_sim(c, 0.1)
 		var wander := true
+		var goals := {}
+		var goal_pts: Array = []
 		for p in g0["herd"]:
 			if p.alive and p.mode != 2:
 				wander = false
+			if p.alive:
+				goals[p.goal_edge] = true
+				goal_pts.append(cr.graph.pos_on_edge(p.goal_edge, p.goal_t, 0.0))
+		var gc := Vector2.ZERO
+		for q in goal_pts:
+			gc += q
+		gc /= maxf(float(goal_pts.size()), 1.0)
+		var gmax := 0.0
+		for q in goal_pts:
+			gmax = maxf(gmax, q.distance_to(gc))
 		_check(mt.size() == 8 and int(g0["got"]) == 6 and (g0["herd"] as Array).size() == 6 and near and same and no_seek and wander,
-				"%s : 6 infectés sortent ensemble d'une bouche (à 15 m au plus), errent dans les rues et ne visent pas de porte" % sid)
+				"%s : 6 infectés sortent ensemble d'une bouche (à 30 m au plus), errent dans les rues et ne visent pas de porte" % sid)
+		_check(out_spread >= 8.0, "%s : ils débouchent étalés sur les rues voisines de l'escalier, pas en tas (étalement moyen %.0f m)" % [sid, out_spread])
+		_check(goals.size() >= 3 and gmax <= 200.0,
+				"%s : chacun a sa destination (%d tronçons différents pour 6 infectés), toutes dans la même zone (à %.0f m de leur centre au plus)" % [sid, goals.size(), gmax])
 		for k in 270:
 			_sim(c, 0.1)
 		var sum_h := 0.0
-		var sum_s := 0.0
 		var moved := 0.0
 		var lost := 0
 		var in_bld := 0
@@ -4326,29 +4371,13 @@ func _lot8_herds() -> void:
 				else:
 					lost += 1
 			cen /= maxf(float(n), 1.0)
-			var sp := 0.0
-			for p in g["herd"]:
-				if p.alive:
-					sp = maxf(sp, p.pos.distance_to(cen))
-			sum_h += sp
+			sum_h += _spread8(g["herd"])
 			moved += cen.distance_to(g["at"])
-			var cs := Vector2.ZERO
-			var ns := 0
-			for p in g["solo"]:
-				if p.alive:
-					cs += p.pos
-					ns += 1
-			cs /= maxf(float(ns), 1.0)
-			var ss := 0.0
-			for p in g["solo"]:
-				if p.alive:
-					ss = maxf(ss, p.pos.distance_to(cs))
-			sum_s += ss
 		var ng := float(groups.size())
 		_check(lost == 0 and in_bld == 0 and moved / ng >= 20.0,
 				"%s : 30 s plus tard, les groupes ont marché de %.0f m en moyenne, aucun n'est entré dans un immeuble" % [sid, moved / ng])
-		_check(sum_h / ng < sum_s / ng and sum_h / ng <= 60.0,
-				"%s : un groupe errant reste plus soudé que des errants isolés partis du même point (étalement moyen %.0f m contre %.0f m)" % [sid, sum_h / ng, sum_s / ng])
+		_check(sum_h / ng >= 15.0 and sum_h / ng <= 150.0,
+				"%s : ils errent éparpillés mais dans la même zone (étalement moyen d'un groupe %.0f m, entre 15 et 150 m)" % [sid, sum_h / ng])
 
 
 ## Liste des civils des rues vivants.
@@ -4360,10 +4389,12 @@ func _amb_list8(ctx) -> Array:
 	return out
 
 
-## Monde sans infecté ni vague, partie lancée, rues peuplées de `n` civils.
+## Monde sans infecté ni vague, partie lancée, rues peuplées de `n` civils (cible `amb_target`).
 func _street_world8(n: int, level: String = "veteran"):
 	var c = _make_sector_world("mission_02", level)
 	c.mission["start_zombies"] = 0
+	c.mission["rules"]["amb_target"] = float(n)
+	c.objectives.items = []                 # ni objectif (un « évacuer » infesterait un immeuble) ni vague : ces essais veulent des rues calmes
 	c.director.waves = []
 	c.director.boss_state = "none"          # sans foyer à venir, la partie sans infecté se termine à 30 s (« secteur sécurisé ») avant les objectifs :
 	c.director.start()                      # c'est ce calme que supposent les essais des civils de rue (le foyer empêche cette fin anticipée)
@@ -4373,24 +4404,26 @@ func _street_world8(n: int, level: String = "veteran"):
 
 ## Civils des rues : population, fuite, poursuite, pertes, sortie silencieuse.
 func _lot8_street() -> void:
-	var c = _street_world8(30)
+	var c = _street_world8(120)
 	var dd = c.director
 	var cr = c.crowd
+	var tgt := int(c.rule("amb_target", 0.0))
 	var l0 := _amb_list8(c)
 	var all_in := true
 	for p in l0:
 		if not c.in_zone(p.pos, 40.0):
 			all_in = false
-	_check(l0.size() >= 15 and all_in and cr.n_civils == 0, "au départ %d civils courent dans les rues de la zone (sans compter parmi les civils à protéger : %d)" % [l0.size(), cr.n_civils])
+	_check(l0.size() >= 60 and all_in and cr.n_civils == 0,
+			"au départ %d civils courent dans les rues de la zone (cible %d ; sans compter parmi les civils à protéger : %d)" % [l0.size(), tgt, cr.n_civils])
 	for k in 2400:
 		_sim(c, 0.05)
 	var l1 := _amb_list8(c)
-	_check(cr.amb_out >= 8 and dd.saved == 0 and dd.lost == 0 and cr.n_civils == 0,
+	_check(cr.amb_out >= 60 and dd.saved == 0 and dd.lost == 0 and cr.n_civils == 0,
 			"en 120 s, %d civils des rues atteignent une sortie sans bruit : ni sauvés (%d), ni perdus (%d)" % [cr.amb_out, dd.saved, dd.lost])
-	_check(l1.size() >= 20 and l1.size() <= 45, "la population des rues se renouvelle : %d civils (cible %.0f)" % [l1.size(), c.rule("amb_target", 0.0)])
+	_check(l1.size() >= 80 and l1.size() <= tgt + 2, "la population des rues se renouvelle : %d civils (cible %d)" % [l1.size(), tgt])
 
 	# fuite : un infecté immobile à 14 m devant le civil
-	var f = _street_world8(30)
+	var f = _street_world8(60)
 	var fl := _amb_list8(f)
 	var chosen: Array = []
 	for p in fl:
@@ -4425,31 +4458,66 @@ func _lot8_street() -> void:
 	_check(chosen.size() >= 4 and fled >= chosen.size() - 1 and scared == chosen.size(),
 			"%d civils sur %d s'éloignent d'un infecté placé 14 à 23 m devant eux (au moins 4 m de plus après 4 s), tous ont peur (%d)" % [fled, chosen.size(), scared])
 
-	# poursuite et prise : l'infecté libre, à 20 m, se lance ; à 2 m, il attrape sa proie
+	# poursuite : un infecté libre qui voit un civil jusqu'à 40 m (la règle va jusqu'à 60 m) se lance derrière lui et le suit
 	var h = _street_world8(30)
 	var hl := _amb_list8(h)
-	var prey = hl[0]
-	var z2 = h.crowd.spawn_zombie(prey.edge, clampf(prey.t - float(prey.dir) * 20.0 / maxf(h.graph.elen[prey.edge], 1.0), 0.02, 0.98))
+	var prey = null
+	var room_best := 0.0
+	for p in hl:
+		var room: float = (p.t if p.dir > 0 else 1.0 - p.t) * h.graph.elen[p.edge]         # longueur de rue libre derrière le civil
+		if room > room_best and h.director.evac_distance(p.pos) > 120.0:                   # loin d'une sortie : il ne disparaît pas pendant l'essai
+			room_best = room
+			prey = p
+	var dz := minf(room_best - 1.0, 40.0)
+	_check(prey != null and dz >= 20.0, "(préalable) un civil avec au moins 20 m de rue libre derrière lui (%.0f m)" % dz)
+	if prey == null or dz < 20.0:
+		return
+	for q in hl:
+		if q != prey:
+			h.crowd._free(q)                    # seul au monde, ce civil est la seule proie possible
+	h.mission["rules"]["amb_target"] = 0.0
+	var z2 = h.crowd.spawn_zombie(prey.edge, clampf(prey.t - float(prey.dir) * dz / maxf(h.graph.elen[prey.edge], 1.0), 0.02, 0.98))
+	z2.runner = false
+	z2.speed = 1.3
 	z2.mode = 0
 	z2.idle = 0.0
 	z2.seeker = false
+	var z2_start: Vector2 = z2.pos
+	var d_start: float = z2.pos.distance_to(prey.pos)
 	for k in 10:
 		_sim(h, 0.1)
-	_check(z2.mode == Crowd.MODE_CHASE and z2.chase == prey.id and not h.crowd.street_threat().is_empty(),
-			"un infecté libre à ~20 m d'un civil se lance à sa poursuite (mode %d) ; le bandeau « civil poursuivi » le voit" % z2.mode)
+	_check(z2.mode == Crowd.MODE_CHASE and z2.chase == prey.id,
+			"un infecté libre à %.0f m d'un civil se lance à sa poursuite (mode %d)" % [d_start, z2.mode])
+	for k in 100:
+		_sim(h, 0.1)
+	_check(z2.alive and z2.mode == Crowd.MODE_CHASE and z2.chase == prey.id and prey.alive and prey.kind == Crowd.K_CIVIL and z2.pos.distance_to(z2_start) >= 12.0,
+			"11 s plus tard il le suit toujours, bien que le civil coure plus vite (il a parcouru %.0f m, le civil est à %.0f m)" % [z2.pos.distance_to(z2_start), z2.pos.distance_to(prey.pos)])
+	# sa proie disparue (sortie de la zone), il ne la cherche pas indéfiniment : il va où il l'a vue pour la dernière fois, puis reprend sa route
+	h.crowd._free(prey)
+	for k in 30:
+		_sim(h, 0.1)
+	var lost_prey: bool = z2.alive and z2.chase < 0
+	for k in 250:
+		_sim(h, 0.1)
+	_check(lost_prey and z2.alive and z2.mode != Crowd.MODE_CHASE,
+			"sa proie disparue, il ne la poursuit plus : il rejoint l'endroit où il l'a vue, puis reprend sa route (mode %d)" % z2.mode)
+
+	# prise : à 2 m, l'infecté rapide attrape sa proie ; sa perte pèse une part du seuil (règle amb_lost_weight), pas une perte entière
 	var h2 = _street_world8(30)
 	var prey2 = _amb_list8(h2)[0]
 	var z3 = h2.crowd.spawn_zombie(prey2.edge, clampf(prey2.t - float(prey2.dir) * 2.0 / maxf(h2.graph.elen[prey2.edge], 1.0), 0.02, 0.98))
 	z3.idle = 0.0
 	z3.mode = 0
 	z3.speed = 6.0
-	var street0: int = int(h2.director.lost_by["street"])
+	var dead0: int = int(h2.director.dead_by["street"])
 	for k in 100:
 		_sim(h2, 0.1)
-		if int(h2.director.lost_by["street"]) > street0:
+		if int(h2.director.dead_by["street"]) > dead0:
 			break
-	_check(int(h2.director.lost_by["street"]) > street0 and not (prey2.alive and prey2.kind == Crowd.K_CIVIL),
-			"un civil des rues rattrapé est une perte « rue » (%d)" % (int(h2.director.lost_by["street"]) - street0))
+	_check(int(h2.director.dead_by["street"]) > dead0 and int(h2.director.dead_amb["street"]) >= 1 and not (prey2.alive and prey2.kind == Crowd.K_CIVIL),
+			"un civil des rues rattrapé est une perte « rue » (%d dévoré)" % (int(h2.director.dead_by["street"]) - dead0))
+	_check(h2.director.eaten == int(h2.director.dead_by["street"]) and h2.director.lost == 0 and h2.director.amb_weight() < 1.0,
+			"… mais il ne pèse que %d %% d'une perte dans le seuil (%d dévoré, %d perte comptée)" % [int(round(h2.director.amb_weight() * 100.0)), h2.director.eaten, h2.director.lost])
 
 	# dégâts collatéraux : un obus qui tombe sur un civil des rues compte comme un tir
 	var k2 = _street_world8(30)
@@ -4458,6 +4526,8 @@ func _lot8_street() -> void:
 	var res: Vector2i = k2.crowd.damage_area(victim.pos.x, victim.pos.y, 8.0, 130.0, 0.6, 1)
 	_check(res.y >= 1 and int(k2.director.dead_by["shot"]) - shot0 == res.y and victim.kind == Crowd.K_DEAD,
 			"obus de 40 mm sur un civil des rues : %d tué, compté parmi les civils tués par nos tirs (%d)" % [res.y, int(k2.director.dead_by["shot"]) - shot0])
+	_check(k2.director.collateral == res.y and int(k2.director.dead_amb["shot"]) == res.y and int(k2.score.st["collateral"]) == res.y and k2.score.chain == 0,
+			"… et parmi les bavures (%d) : le score les compte et la série est rompue" % k2.director.collateral)
 
 
 ## Premier immeuble haut dont le pied arrière (vu de la canonnière) cache le sol : retourne {b, hid (Vector2 caché), seen (Vector2 visible)} ou {}.
@@ -4879,3 +4949,321 @@ func _lot9_recruit() -> void:
 	_check(int(rm["start_zombies"]) == 4 and int(vm["start_zombies"]) == 10 and floors_ok and float(rec["zombies"]) == 0.5 and float(d.level("veteran")["zombies"]) == 1.0
 			and float(d.level("nightmare")["zombies"]) == 1.0,
 			"secteur 1 : 4 infectés au départ en Recrue (10 en Vétéran), planchers de 3 par groupe inchangés en Vétéran")
+
+
+# ---------------------------------------------------------------- lot 10 : parties plus courtes, infectés éparpillés, rues peuplées de civils qui fuient
+
+## Distance moyenne (m) de chaque membre vivant à son plus proche voisin ; 0 s'il en reste moins de deux.
+func _nn_mean(members: Array) -> float:
+	var pts: Array = []
+	for p in members:
+		if p.alive:
+			pts.append(p.pos)
+	if pts.size() < 2:
+		return 0.0
+	var sum := 0.0
+	for i in pts.size():
+		var best := INF
+		for j in pts.size():
+			if i != j:
+				best = minf(best, (pts[i] as Vector2).distance_to(pts[j] as Vector2))
+		sum += best
+	return sum / float(pts.size())
+
+
+## Identifiants des personnes vivantes : sert à reconnaître celles qui apparaissent ensuite (voir _new_zombies10).
+func _alive_ids10(ctx) -> Dictionary:
+	var out := {}
+	for p in ctx.crowd.pool:
+		if p.alive:
+			out[p.id] = true
+	return out
+
+
+## Infectés apparus depuis `before` (résultat de _alive_ids10).
+func _new_zombies10(ctx, before: Dictionary) -> Array:
+	var out: Array = []
+	for p in ctx.crowd.pool:
+		if p.alive and p.kind == Crowd.K_ZOMBIE and not before.has(p.id):
+			out.append(p)
+	return out
+
+
+## Nombre de tronçons de rue différents occupés par ces infectés.
+func _edges_used10(members: Array) -> int:
+	var seen := {}
+	for p in members:
+		seen[p.edge] = true
+	return seen.size()
+
+
+func _test_lot10() -> void:
+	print("# lot 10 : parties plus courtes de 2 minutes, infectés éparpillés dans leur zone, rues peuplées de civils qui fuient et d'infectés qui les suivent")
+	_lot10_data()
+	_lot10_scatter()
+	_lot10_weights()
+	_lot10_flee()
+	_lot10_priority()
+	_lot10_game()
+
+
+## Les cinq missions : deux minutes de moins, autant d'infectés par seconde qu'avant, vagues et foyer dans le temps imparti, rues trois fois plus peuplées.
+func _lot10_data() -> void:
+	var was_dur := {"mission_01": 420.0, "mission_02": 420.0, "mission_03": 420.0, "mission_04": 450.0, "mission_05": 480.0}
+	var was_rate := {"mission_01": 0.229, "mission_02": 0.274, "mission_03": 0.286, "mission_04": 0.196, "mission_05": 0.260}
+	var was_amb := {"mission_01": 40.0, "mission_02": 40.0, "mission_03": 45.0, "mission_04": 35.0, "mission_05": 30.0}
+	var d = Defs.load_all()
+	var bad: Array = []
+	var shown: Array = []
+	for sc in d.sectors:
+		var sid := str(sc["id"])
+		var m: Dictionary = Campaign.load_mission(d, sid)
+		var dur := float(m["duration_s"])
+		var rate := float(_zombie_load(m)) / dur
+		var last_w := 0.0
+		for w in m["waves"]:
+			last_w = maxf(last_w, float(w["t"]))
+		var bt := float(m["boss"]["t"])
+		var amb := float(m["rules"].get("amb_target", 0.0))
+		shown.append("%s %.0f s %.3f/s" % [sid, dur, rate])
+		if not was_dur.has(sid) or absf(dur - (float(was_dur[sid]) - 120.0)) > 0.01:
+			bad.append("%s : %.0f s" % [sid, dur])
+			continue
+		if rate < float(was_rate[sid]) - 0.005 or rate > float(was_rate[sid]) * 1.2:
+			bad.append("%s : %.3f infectés par seconde (avant : %.3f)" % [sid, rate, float(was_rate[sid])])
+		if last_w > dur - 40.0 or bt < 0.45 * dur or bt > dur - 120.0:
+			bad.append("%s : dernière vague à %.0f s, foyer à %.0f s" % [sid, last_w, bt])
+		if amb < 3.0 * float(was_amb[sid]):
+			bad.append("%s : %.0f civils des rues (avant : %.0f)" % [sid, amb, float(was_amb[sid])])
+	var txt := str(_json("res://data/campaign.json"))
+	_check(bad.is_empty() and not txt.contains("sept minutes") and not txt.contains("huit minutes"),
+			"5 missions : 2 minutes de moins, au moins autant d'infectés par seconde, dernière vague 40 s avant l'aube, foyer à mi-nuit et 2 min avant la fin au plus tard, rues 3 fois plus peuplées (%s) %s" % [", ".join(shown), str(bad)])
+
+
+## Les vagues restent dans leur zone, mais leurs infectés y sont éparpillés (un par tronçon, à 6 m au moins les uns des autres), pas en grappes.
+func _lot10_scatter() -> void:
+	var c = _make_sector_world("mission_01")
+	var center: Vector2 = c.gunship.center
+	var b0 := _alive_ids10(c)
+	c.crowd.spawn_cluster(center, 125.0, 400.0, 30)
+	var grapes: Array = _new_zombies10(c, b0)
+	var nn_grape := _nn_mean(grapes)
+	var c2 = _make_sector_world("mission_01")
+	var b2 := _alive_ids10(c2)
+	var got2: int = c2.crowd.spawn_spread(center, 125.0, 400.0, 30)
+	var scat: Array = _new_zombies10(c2, b2)
+	var nn_scat := _nn_mean(scat)
+	var inside := true
+	for p in scat:
+		if not c2.in_zone(p.pos, 70.0):
+			inside = false
+	_check(got2 == 30 and scat.size() == 30 and inside and nn_scat >= 8.0 and nn_scat >= nn_grape + 4.0,
+			"30 infectés d'une grande vague : éparpillés (%.1f m en moyenne jusqu'au plus proche voisin, contre %.1f m en grappes), tous dans la zone de jeu" % [nn_scat, nn_grape])
+	# une vague de 10 : un seul point d'apparition, tous ses infectés sur des tronçons voisins mais différents
+	var c3 = _make_sector_world("mission_01")
+	var b3 := _alive_ids10(c3)
+	var got3: int = c3.crowd.spawn_spread(c3.gunship.center, 125.0, 400.0, 10)
+	var g3: Array = _new_zombies10(c3, b3)
+	var anchor: Vector2 = c3.crowd.last_spawn
+	var same_zone := true
+	for p in g3:
+		if c3.crowd.edge_mid(p.edge).distance_to(anchor) > 100.0:
+			same_zone = false
+	var sp3 := _spread8(g3)
+	var n_e3 := _edges_used10(g3)
+	var nn3 := _nn_mean(g3)
+	_check(got3 == 10 and g3.size() == 10 and same_zone and n_e3 >= 5 and sp3 >= 25.0 and nn3 >= 5.0,
+			"une vague de 10 : même zone (tronçons à 100 m au plus du point d'apparition), %d tronçons différents, étalés sur %.0f m, %.1f m du plus proche voisin" % [n_e3, sp3, nn3])
+	# vague écrite dans la mission, départ de partie, groupe d'objectif : même éparpillement
+	var c4 = _make_sector_world("mission_01")
+	var b4 := _alive_ids10(c4)
+	c4.director._fire_wave({"t": 0.0, "type": "streets", "count": 16, "r_min": 125.0, "r_max": 400.0})
+	var g4: Array = _new_zombies10(c4, b4)
+	var nn4 := _nn_mean(g4)
+	var c5 = _make_sector_world("mission_01")
+	var b5 := _alive_ids10(c5)
+	c5.director.start()
+	var g5: Array = _new_zombies10(c5, b5)
+	var nn5 := _nn_mean(g5)
+	var c6 = _make_sector_world("mission_01")
+	var b6 := _alive_ids10(c6)
+	var got6: int = c6.crowd.spawn_tagged_group(c6.gunship.center + Vector2(60.0, 0.0), 150.0, 8, 7)
+	var g6: Array = _new_zombies10(c6, b6)
+	var nn6 := _nn_mean(g6)
+	_check(g4.size() == 16 and nn4 >= 6.0 and g5.size() == int(c5.mission["start_zombies"]) and nn5 >= 5.0 and got6 == 8 and g6.size() == 8 and nn6 >= 6.0,
+			"vague de la mission (16 : %.1f m), infectés du départ (%d : %.1f m), groupe d'objectif (8 : %.1f m) : tous éparpillés, ni grappe ni tas" % [nn4, g5.size(), nn5, nn6])
+	# sortie d'un immeuble (foyer, intrusion) : chacun débouche à son propre endroit, de part et d'autre de la porte
+	var c7 = _world9("mission_01", "veteran")
+	var hd := _site_b9(c7.buildings, "hotel_dieu")
+	var b7 := _alive_ids10(c7)
+	var out7 := 0
+	for i in 12:
+		if c7.crowd.spawn_zombie_at_door(hd):
+			out7 += 1
+	var g7: Array = _new_zombies10(c7, b7)
+	var sp7 := _spread8(g7)
+	_check(hd >= 0 and out7 == 12 and g7.size() == 12 and sp7 >= 3.0,
+			"12 infectés sortis par la même porte : étalés le long de la rue (%.1f m du centre au plus loin), pas superposés" % sp7)
+
+
+## Civils des rues : leur perte ne pèse que `amb_lost_weight` d'une perte (seuil et score) ; les morts réels restent comptés entiers.
+func _lot10_weights() -> void:
+	var pts: Dictionary = _json("res://data/scoring.json")["points"]
+	var each_eaten := int(round(float(pts["civ_eaten"]) * 0.2))
+	var each_shot := int(round(float(pts["civ_collateral"]) * 0.2))
+	var c = _world9("mission_01", "veteran")
+	var d = c.director
+	c.mission["rules"]["amb_lost_weight"] = 0.2
+	for p in c.crowd.pool:
+		if p.alive:
+			c.crowd._free(p)                      # ni infecté ni civil dans les rues : seuls les décès déclarés ci-dessous comptent
+	var at := Vector2(c.city.b_cx[0], c.city.b_cz[0])
+	_check(absf(d.amb_weight() - 0.2) < 0.0001, "poids d'un civil des rues : la règle de la mission (%.2f)" % d.amb_weight())
+	var p0: int = c.score.points
+	for i in 4:
+		d.civilian_lost(1, "street", at, -1, true)
+	_check(d.eaten == 4 and int(d.dead_by["street"]) == 4 and int(d.dead_amb["street"]) == 4 and d.lost == 0 and c.score.points - p0 == 4 * each_eaten,
+			"4 civils des rues dévorés (poids 0,2) : 4 morts comptés, aucune perte au seuil (%d), %d points au lieu de %d" % [d.lost, c.score.points - p0, 4 * int(pts["civ_eaten"])])
+	d.civilian_lost(1, "street", at, -1, true)
+	_check(d.eaten == 5 and d.lost == 1 and int(d.lost_by["street"]) == 1 and int(d.dead_amb["street"]) == 5,
+			"le cinquième franchit le seuil : 1 perte pour 5 morts (%d perte, %d dévorés)" % [d.lost, d.eaten])
+	var l1: int = d.lost
+	d.civilian_lost(1, "street", at, -1, false)
+	_check(d.lost == l1 + 1 and d.eaten == 6 and int(d.dead_amb["street"]) == 5,
+			"un civil à protéger dévoré compte pour une perte entière et n'entre pas dans le compte des civils des rues (%d pertes)" % d.lost)
+	# nos tirs : même pondération ; la série est rompue dès le premier civil touché, quelle que soit sa part
+	var c2 = _world9("mission_01", "veteran")
+	var d2 = c2.director
+	c2.mission["rules"]["amb_lost_weight"] = 0.2
+	d2.collateral_weight = 1.0
+	c2.score.chain = 6
+	var q0: int = c2.score.points
+	for i in 4:
+		d2.civilian_lost(1, "shot", at, -1, true)
+	_check(d2.collateral == 4 and d2.lost == 0 and int(d2.dead_by["shot"]) == 4 and int(d2.dead_amb["shot"]) == 4 and int(c2.score.st["collateral"]) == 4
+			and c2.score.chain == 0 and c2.score.points - q0 == 4 * each_shot,
+			"4 civils des rues tués par nos tirs : 4 bavures, aucune perte au seuil (%d), %d points, la série est rompue" % [d2.lost, c2.score.points - q0])
+	d2.civilian_lost(1, "shot", at, -1, true)
+	_check(d2.collateral == 5 and d2.lost == 1 and int(d2.lost_by["shot"]) == 1, "la cinquième bavure franchit le seuil : 1 perte pour 5 morts (%d)" % d2.lost)
+	# sans la règle : un civil des rues pèse comme un autre
+	var c3 = _world9("mission_01", "veteran")
+	c3.mission["rules"].erase("amb_lost_weight")
+	c3.director.civilian_lost(1, "street", at, -1, true)
+	_check(c3.director.amb_weight() == 1.0 and c3.director.lost == 1, "sans règle amb_lost_weight, un civil des rues pèse comme un autre")
+	# le bilan de fin de partie garde le nombre réel et le poids
+	d.boss_state = "none"
+	d.waves = []
+	d.t = d.duration - 0.05
+	_sim(c, 0.1)
+	var res: Dictionary = c.score.result
+	_check(d.state == "won" and not res.is_empty() and int(res["dead_amb"]["street"]) == 5 and absf(float(res["amb_weight"]) - 0.2) < 0.0001 and int(res["eaten"]) == 6,
+			"le bilan garde le nombre réel de civils des rues dévorés (%d sur %d) et leur poids (%.1f)" % [int(res.get("dead_amb", {}).get("street", -1)), int(res.get("eaten", -1)), float(res.get("amb_weight", -1.0))])
+
+
+## Les civils des rues voient un infecté de loin : celui qui court droit sur un infecté immobile placé 40 m devant lui prend peur et fait demi-tour avant d'arriver.
+func _lot10_flee() -> void:
+	var f = _street_world8(90)
+	var chosen: Array = []
+	for p in _amb_list8(f):
+		var room: float = (1.0 - p.t if p.dir > 0 else p.t) * f.graph.elen[p.edge]          # longueur de rue libre devant le civil
+		if room < 46.0 or f.director.evac_distance(p.pos) < 100.0:
+			continue
+		var far := true
+		for q in chosen:
+			if q.pos.distance_to(p.pos) < 90.0:
+				far = false
+		if far and chosen.size() < 6:
+			chosen.append(p)
+	var starts: Array = []
+	var threats: Array = []
+	for p in chosen:
+		var z = f.crowd.spawn_zombie(p.edge, clampf(p.t + float(p.dir) * 40.0 / maxf(f.graph.elen[p.edge], 1.0), 0.02, 0.98))
+		z.idle = 9999.0
+		z.mode = 0
+		starts.append(p.pos.distance_to(z.pos))
+		threats.append(z)
+	var min_d: Array = starts.duplicate()
+	var scared := 0
+	for k in 100:
+		_sim(f, 0.1)
+		for i in chosen.size():
+			var p = chosen[i]
+			if p.alive and p.kind == Crowd.K_CIVIL:
+				min_d[i] = minf(float(min_d[i]), p.pos.distance_to(threats[i].pos))
+				if k == 5 and p.fear > 0.0:
+					scared += 1
+	var n := chosen.size()
+	var kept := 0
+	var fled := 0
+	for i in n:
+		var p = chosen[i]
+		if float(min_d[i]) >= 20.0:
+			kept += 1
+		if not p.alive or p.kind != Crowd.K_CIVIL or p.pos.distance_to(threats[i].pos) >= float(starts[i]) + 8.0:
+			fled += 1
+	_check(n >= 3 and scared >= n - 1,
+			"%d civils courent droit vers un infecté immobile à 40 m : %d ont peur dès la première seconde (ils voient jusqu'à %.0f m)" % [n, scared, f.rule("amb_fear_m", 45.0)])
+	_check(n >= 3 and kept >= n - 1 and fled >= n - 1,
+			"… ils font demi-tour sans s'en approcher à moins de 20 m (%d sur %d) et s'en sont éloignés de 8 m au moins 10 s plus tard (%d sur %d)" % [kept, n, fled, n])
+
+
+## Priorité du moment : un infecté qui ne menace que des civils des rues passe après toutes les autres urgences et n'attire pas le viseur.
+func _lot10_priority() -> void:
+	var c = _street_world8(0)
+	var cr = c.crowd
+	var d = c.director
+	var zc: Vector2 = c.zone_center()
+	var z1 = _put(c, zc + Vector2(80.0, 0.0), Crowd.K_ZOMBIE)
+	var a1 = _put(c, zc + Vector2(85.0, 0.0), Crowd.K_CIVIL)
+	a1.amb = true
+	var st1: Dictionary = cr.street_threat()
+	d.prio.refresh()
+	var pr1: Dictionary = d.prio.cur
+	_check(z1 != null and not st1.is_empty() and int(st1["civ"]) == 1 and int(st1["prot"]) == 0 and str(pr1["kind"]) == "street" and int(pr1["level"]) == 1 and float(pr1["pull"]) <= 0.5,
+			"un infecté sur un civil des rues seulement : urgence « rue » de niveau 1 qui attire peu le viseur (%s, niveau %d, attraction %.1f)" % [str(pr1["kind"]), int(pr1["level"]), float(pr1["pull"])])
+	var z2 = _put(c, zc + Vector2(-80.0, 0.0), Crowd.K_ZOMBIE)
+	var a2 = _put(c, zc + Vector2(-85.0, 0.0), Crowd.K_CIVIL)
+	var st2: Dictionary = cr.street_threat()
+	d.prio.refresh()
+	var pr2: Dictionary = d.prio.cur
+	_check(a2 != null and not st2.is_empty() and int(st2["prot"]) == 1 and (st2["pos"] as Vector2).distance_to(z2.pos) < 1.0 and int(pr2["level"]) == 4,
+			"si un civil à protéger est aussi menacé, c'est lui qui compte : urgence de niveau %d sur l'infecté qui le poursuit" % int(pr2["level"]))
+
+
+## Une partie sans joueur sur Montmartre : les rues sont pleines de civils qui détalent, des infectés se lancent derrière eux et les suivent.
+func _lot10_game() -> void:
+	var c = _make_sector_world("mission_02")
+	var d = c.director
+	var cr = c.crowd
+	d.start()
+	var max_chase := 0
+	var max_fear := 0
+	var min_amb := 9999
+	var chasers := {}
+	var t_ms := Time.get_ticks_msec()
+	for k in 900:
+		_sim(c, 0.1)
+		if k % 5 == 4:
+			var nc := 0
+			var nf := 0
+			for p in cr.pool:
+				if not p.alive:
+					continue
+				if p.kind == Crowd.K_ZOMBIE and p.mode == Crowd.MODE_CHASE and p.chase >= 0:
+					nc += 1
+					chasers[p.id] = true
+				elif p.kind == Crowd.K_CIVIL and p.amb and p.fear > 0.0:
+					nf += 1
+			max_chase = maxi(max_chase, nc)
+			max_fear = maxi(max_fear, nf)
+			if k >= 100:
+				min_amb = mini(min_amb, cr.n_amb)
+	var ms := float(Time.get_ticks_msec() - t_ms) / 900.0
+	var tgt := int(c.rule("amb_target", 0.0))
+	_check(min_amb >= 60 and cr.n_amb <= tgt + 2,
+			"90 s de partie : les rues restent très peuplées (jamais moins de %d civils après 10 s, %d à la fin, cible %d)" % [min_amb, cr.n_amb, tgt])
+	_check(max_chase >= 3 and chasers.size() >= 5,
+			"des infectés se lancent derrière les civils et les suivent (jusqu'à %d en même temps, %d différents en 90 s)" % [max_chase, chasers.size()])
+	_check(max_fear >= 4 and cr.amb_out >= 40,
+			"les civils détalent (jusqu'à %d en fuite en même temps) et %d atteignent une sortie ; dévorés dans la rue : %d (%d pertes comptées sur %d)" % [max_fear, cr.amb_out, int(d.dead_amb["street"]), d.lost, d.max_lost])
+	_check(ms < 40.0, "la foule reste légère malgré les poursuites : %.1f ms par pas de simulation en moyenne" % ms)

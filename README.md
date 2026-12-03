@@ -33,7 +33,7 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 
 | | État |
 |---|---|
-| Boucle de jeu complète : briefing, 7 minutes de mission, victoire / défaite, rejouer | fait |
+| Boucle de jeu complète : briefing, 5 à 6 minutes de mission, victoire / défaite, rejouer | fait |
 | Vue thermique (blanc chaud / noir chaud), bruit, bloom, lignes de balayage | fait |
 | Orbite en virage de pylône, nacelle orientable, zoom | fait |
 | 3 armes avec balistique réelle (temps de vol, dispersion, éclats, effondrement des immeubles) | fait |
@@ -53,6 +53,7 @@ quatre **appuis** appelés à la radio (barrage de 105 mm, drone, leurre sonore,
 | Rechargement propre à chaque arme : changer d'arme n'attend plus | fait |
 | Groupes d'infectés qui sortent du métro et errent dans les rues (cinq secteurs), moins d'infectés qui cherchent une porte | fait |
 | Civils des rues (verts) qui courent vers les évacuations et fuient les infectés | fait ; **jamais joué par un humain** |
+| Parties plus courtes de 2 minutes, infectés des grandes vagues éparpillés dans leur zone, bien plus de civils dans les rues qui détalent devant les infectés et que les infectés suivent | fait ; essais du lot 10 (voir « Parties plus courtes… (lot 10) ») ; **jamais joué par un humain** |
 | Son des armes : rafale de 25 mm (cadence réelle, montée en régime), 3 variantes du 40 mm, 2 du 105 mm, chargement du 105 mm, sélecteur, clic à vide, moteurs de l'avion en fond | fait |
 | Radio parlée : échanges entre station directrice, avion et tireur qui annoncent les nouveaux groupes, assauts, portes forcées, pertes civiles, fin de mission (voix déformées, bruit de liaison, déclic d'émission) | fait |
 | Score, séries (multiplicateur rompu par une bavure), notes S/A/B/C/D, 3 étoiles par mission, débriefing en trois pages | fait |
@@ -189,11 +190,12 @@ Les touches utilisent la position physique : sur un clavier AZERTY, ZQSD fonctio
 
 - **Défaite** : trop de civils perdus. Le seuil (`max_civilians_lost`) dépend du secteur et de la difficulté (55 au Quartier latin
   en Vétéran).
-- **Victoire** : tenir jusqu'à la fin du temps (420 s au Quartier latin ; 450 s à La Défense, 480 s au Stade de France), ou
+- **Victoire** : tenir jusqu'à la fin du temps (300 s au Quartier latin, à Montmartre et aux Halles ; 330 s à La Défense, 360 s au Stade de France), ou
   « secteur sécurisé » quand la dernière vague est passée et qu'il ne reste plus un seul infecté.
 - **Zone de jeu** : la partie se joue dans un disque de 600 m de rayon (1 200 m de diamètre) : la visée, les vagues, les évacuations et les bouches de métro n'en sortent pas.
 - **Civils** : ils sont dans les immeubles (simples compteurs) ou en fuite vers un point d'évacuation. Un civil sauvé est un civil arrivé à un point d'évacuation.
-  Des civils des rues courent en plus, en permanence, vers les points d'évacuation sans compter comme sauvés ; dévorés ou touchés par un obus, ils comptent comme perdus.
+  Beaucoup de civils des rues (90 à 135) courent en plus, en permanence, vers les points d'évacuation sans compter comme sauvés ; ils fuient les infectés, qui les
+  poursuivent. Dévorés ou touchés par un obus, ils comptent comme perdus, mais pour 30 % d'une perte seulement (voir « Parties plus courtes… (lot 10) »).
 - **Zombies** : ils marchent sur les rues (certains courent). Environ 3 sur 10 cherchent une porte occupée et la martèlent, les autres errent et poursuivent les civils
   qu'ils croisent ; des groupes remontent du métro. Quand la porte cède, ils entrent. Dans un immeuble infesté, ils dévorent les habitants ; un civil dévoré se relève en zombie quelques secondes plus tard.
 - **Détruire un immeuble** tue tout le monde à l'intérieur, zombies comme habitants. Les civils qui y restaient comptent comme perdus (`collateral_counts_as_lost`, modifiable dans `data/mission_01.json`). Quand le faire : voir « Comprendre les pertes et savoir quand raser ».
@@ -371,7 +373,7 @@ chaque point est détaillé ensuite, avec ce qui a été mesuré et ce qui ne l'
 | 3. Changer d'arme sans attendre le rechargement de la précédente | chaque arme a son propre rechargement, qui continue en arrière-plan | `scripts/core/arms.gd` |
 | 4. Groupes de zombies qui errent dans les rues en sortant du métro | des vagues `metro` dans les cinq secteurs : un groupe remonte d'une bouche de la zone et erre ensemble | `waves` (type `metro`) des missions |
 | 5. Moins de zombies qui essaient d'entrer dans les immeubles | 3 infectés sur 10 seulement cherchent une porte ; les autres errent dans les rues | `rules.seek_ratio` |
-| 6. Plus de civils (verts) qui courent dans les rues et ont peur des zombies | de 30 à 45 civils des rues en permanence : ils sortent des immeubles, courent vers un point d'évacuation et fuient les infectés proches | `rules.amb_*` |
+| 6. Plus de civils (verts) qui courent dans les rues et ont peur des zombies | de 90 à 135 civils des rues en permanence depuis le lot 10 (de 30 à 45 avant) : ils sortent des immeubles, courent vers un point d'évacuation et fuient les infectés, qui les poursuivent | `rules.amb_*` |
 
 #### 1. La zone de jeu : un disque de 600 m de rayon
 
@@ -453,14 +455,15 @@ Les civils relevés après avoir été dévorés tirent eux aussi leur rôle au 
 
 #### 6. Des civils dans les rues
 
-En plus des habitants qui fuient un immeuble envahi, **de 30 à 45 civils des rues** (`rules.amb_target`, selon le secteur) sont présents en permanence.
-Un civil sort de la porte d'un immeuble habité de la zone (intact, à plus de 60 m d'un infecté) toutes les 1,6 s tant que le nombre voulu n'est pas atteint
-(`amb_spawn_s`), **court** vers un point d'évacuation et disparaît en y arrivant. S'il voit un infecté à moins de 45 m (`amb_fear_m`), il **change de cap**
-et file vers la sortie qui l'éloigne le plus de lui ; s'il est acculé, il fuit à l'opposé puis se terre. Un infecté errant qui passe à moins de 28 m
-(`amb_chase_m`) le poursuit. Ce que cela change pour vous :
+En plus des habitants qui fuient un immeuble envahi, **de 90 à 135 civils des rues** (`rules.amb_target`, selon le secteur ; de 30 à 45 avant le lot 10) sont présents en permanence.
+Un civil sort de la porte d'un immeuble habité de la zone (intact, à plus de 60 m d'un infecté) toutes les 0,5 s (1,6 s avant le lot 10) tant que le nombre voulu n'est pas atteint
+(`amb_spawn_s`), **court** vers un point d'évacuation et disparaît en y arrivant. S'il voit un infecté à moins de 60 m (`amb_fear_m`, 45 m avant), il **change de cap**
+et file vers la sortie qui l'éloigne le plus de lui ; s'il est acculé, il fuit à l'opposé puis se terre. Un infecté libre qui voit un civil à moins de 60 m
+(`amb_chase_m`, 28 m avant) le poursuit, puis le suit : voir « Parties plus courtes, infectés éparpillés, rues peuplées de civils qui fuient (lot 10) ». Ce que cela change pour vous :
 
 - **ils comptent** : un civil de la rue dévoré est une perte « dévorés dans la rue » (seuil de défaite, bandeau, bilan) ; un civil tué par un obus est une
-  perte « tués par vos tirs », avec le poids de la difficulté (50 % en Recrue, 60 % en Vétéran) ; la règle « infecté à 9 m ou moins de civils » du bandeau
+  perte « tués par vos tirs », avec le poids de la difficulté (50 % en Recrue, 60 % en Vétéran). Depuis le lot 10, chacun ne pèse que **30 % d'une perte** dans le seuil et dans le score
+  (`amb_lost_weight`), mais reste compté en entier dans les morts et rompt la série ; la règle « infecté à 9 m ou moins de civils » du bandeau
   URGENT et le compteur de civils de la zone du viseur les prennent en compte ;
 - **ils ne rapportent rien** : arriver à un point d'évacuation ne les ajoute ni aux sauvés, ni au score, ni aux objectifs d'évacuation (ils quittent la zone
   sans bruit) ; sinon, laisser le jeu en fabriquer suffirait pour gagner des étoiles. Ils servent de **raison de tirer juste** et d'appât pour les infectés.
@@ -530,7 +533,7 @@ et qu'il faut détruire. Les trois choix d'interprétation sont donnés plus bas
 
 **Foyer d'infection (boss).** Clé `boss` de chaque mission (`{t, zombies, hp_mult, burst_s, points, site}`) ; `Director` (éclosion, victoire), `BuildingSystem` (sortie des infectés,
 solidité), `Priority` (bandeau URGENT).
-- À la date `t` (4:00 aux secteurs 1 à 3, 4:20 à La Défense, 4:40 au Stade de France), **un lieu stratégique du secteur** (tiré avec le générateur du scénario : le défi du jour a donc le
+- À la date `t` (2:30 aux secteurs 1 à 3, 2:50 à La Défense, 3:10 au Stade de France ; 4:00, 4:20 et 4:40 avant le lot 10), **un lieu stratégique du secteur** (tiré avec le générateur du scénario : le défi du jour a donc le
   même foyer pour tous) devient le foyer ; **à défaut, l'immeuble `site` de la mission** (le plus grand immeuble habité de taille raisonnable — 8 à 40 habitants, forme compacte — à moins de 420 m du centre de la zone, hors monuments, gares et stade, relevé une fois
   pour toutes sur la carte : aucun nom n'est inventé, le bandeau dit seulement « FOYER »). Ses habitants sont déjà perdus (ils ne comptent ni en pertes ni en bavure), **50 infectés** sont dedans et sortent par la porte, un toutes les 0,5 s, et le
   bâtiment est **4 fois plus solide** qu'un immeuble de sa hauteur (au moins quatre obus de 105 mm). Le 50 ne suit **pas** le multiplicateur de la Recrue.
@@ -562,8 +565,110 @@ Réglages : `t`, `hp_mult`, `burst_s`, `points`, `site` dans les missions ; `occ
   les événements radio du foyer, qui n'ont pas de voix (l'essai les accepte désormais en texte seul), et l'essai des civils de rue, qui supposait que la partie sans infecté s'arrête d'elle-même à 30 s.
 - **Non vérifié** : le robot sur les autres secteurs et le jugement de l'équilibrage du foyer (`godot --headless --path . -s tests/sim_test.gd -- --botsonly --bots=16`, secteur et difficulté au choix) ; les captures d'écran ;
   le rendu des étiquettes et du bandeau du foyer avec les nouveaux noms de lieux (aucun essai ne regarde l'image).
-- **Jamais joué par un humain** : solidité (×4), cadence (une sortie par 0,5 s), date (4:00), prime et obligation de raser le foyer sont des valeurs de départ. En Recrue, le foyer est le
+- **Jamais joué par un humain** : solidité (×4), cadence (une sortie par 0,5 s), date (2:30 depuis le lot 10), prime et obligation de raser le foyer sont des valeurs de départ. En Recrue, le foyer est le
   seul moment où le joueur doit passer au 105 mm sous pression : à surveiller.
+
+### Parties plus courtes, infectés éparpillés, rues peuplées de civils qui fuient (lot 10)
+
+Trois demandes, traitées ensemble : « une partie est trop longue, retire 2 minutes » ; « quand les zombies apparaissent en grand nombre à la fin de la partie, ils sont tous
+groupés : laisse-les dans la même zone mais éparpille-les » ; « je veux beaucoup plus de civils dans les rues, ils doivent fuir les zombies, et les zombies doivent les
+suivre ». Mes choix d'interprétation sont donnés plus bas : ce sont les miens, à confirmer.
+
+**1. Deux minutes de moins.** Les cinq secteurs raccourcissent de 120 s ; les vagues, les objectifs et le foyer d'infection sont re-datés dans le temps restant, et quelques
+assauts, groupes du métro et brèches sont retirés, pour que le nombre d'infectés par seconde ne baisse pas (il monte de 3 à 13 % : la nuit est plus courte, pas plus calme).
+
+| Secteur | Durée | Foyer d'infection | Vagues | Infectés au total | Infectés par seconde |
+|---|---|---|---|---|---|
+| Quartier latin | 7:00 → **5:00** | 4:00 → **2:30** | 13 → 9 | 96 → 74 | 0,229 → 0,247 |
+| Montmartre | 7:00 → **5:00** | 4:00 → **2:30** | 21 → 15 | 115 → 89 | 0,274 → 0,297 |
+| Les Halles | 7:00 → **5:00** | 4:00 → **2:30** | 23 → 16 | 120 → 89 | 0,286 → 0,297 |
+| La Défense | 7:30 → **5:30** | 4:20 → **2:50** | 18 → 14 | 88 → 73 | 0,196 → 0,221 |
+| Stade de France | 8:00 → **6:00** | 4:40 → **3:10** | 19 → 15 | 125 → 96 | 0,260 → 0,267 |
+
+(Infectés au total : départ, vagues, assauts, brèches, avant le multiplicateur de la difficulté, sans les 50 du foyer.) Les dix objectifs de chaque secteur sont conservés, re-datés ;
+les seuils de pertes, la zone de jeu, la solidité et les 50 infectés du foyer ne changent pas. **Le foyer laisse 30 s de moins pour le raser** : 150 s au lieu de 180 s aux secteurs 1 à 3
+(160 s au lieu de 190 s à La Défense, 170 s au lieu de 200 s au Stade de France). Le défi du jour reprend les secteurs raccourcis ; la Nuit blanche n'a pas de durée, mais ses vagues sont éparpillées et ses rues peuplées comme celles des secteurs.
+
+**2. Des infectés éparpillés, dans la même zone.** Avant, une vague de `streets` posait des grappes de 3 à 6 infectés sur **un seul tronçon de rue**, à 1 m les uns des autres
+(`spawn_cluster`) : un grand groupe arrivait en tas. Maintenant (`Crowd.spawn_spread`, `spawn_scatter`) le point d'apparition est tiré dans le même anneau qu'avant, puis chaque
+infecté est posé **sur un tronçon tiré au hasard parmi ceux qui sont à moins de 60 à 100 m de ce point** (selon l'effectif), à 6 m au moins des autres ; au-delà de 12 infectés, la vague
+se répartit sur plusieurs points d'apparition tirés dans le même anneau, toujours dans la zone de jeu. Cela vaut pour tout ce qui apparaît en nombre :
+- les vagues `streets` de la mission, le départ de partie (en groupes de 6 sur 70 m) et les groupes des objectifs de chasse (chacun sur un tronçon tiré dans le rayon de l'objectif, à 5 m au moins des autres) ;
+- les groupes du métro : ils sortent de la bouche déjà étalés sur 1 à 26 m de rue, et **chacun a sa propre destination** (un tronçon différent à moins de 70 m de la destination
+  commune du groupe, renouvelée toutes les 40 s) : le groupe marche dans la même zone, sans arriver en tas ;
+- les sorties d'un immeuble (le foyer, une intrusion) : chaque infecté débouche à 6 m au plus de la porte, de part et d'autre, au lieu de tous au même point.
+
+**3. Beaucoup plus de civils dans les rues, qui fuient et que les infectés suivent.**
+- **Trois fois plus** : 120 civils au Quartier latin et à Montmartre, 135 aux Halles, 105 à La Défense, 90 au Stade de France (`rules.amb_target`, 40 / 40 / 45 / 35 / 30 avant),
+  une sortie d'immeuble toutes les 0,5 s (`amb_spawn_s`, 1,6 s avant) ; les trois quarts sont déjà dans les rues à l'instant zéro.
+- **Ils voient de loin et détalent** : à 60 m d'un infecté (`amb_fear_m`, 45 m avant) un civil prend peur (il court 15 % plus vite) et, s'il courait vers l'infecté ou s'il est à 18 m ou
+  moins, choisit un nouveau but : de préférence un point d'évacuation, toujours **à 25 m au moins plus loin de l'infecté** qu'il ne l'est, avec un premier pas qui ne va pas vers lui
+  quand il est à moins de 35 m. Acculé, il file au bout du tronçon, à l'opposé, et s'y terre.
+- **Les infectés les suivent** : un infecté libre (ni à une porte, ni à table, ni en meute, ni attiré par un leurre) qui voit un civil des rues à 60 m (`amb_chase_m`, 28 m avant ; 14 m
+  s'il fonçait vers une porte) se lance derrière lui : il force l'allure (×1,7 pour un marcheur, ×1,3 pour un coureur), **recalcule son trajet toutes les 0,8 s** vers la position du civil, le
+  suit tant qu'il reste à moins de 120 m (`amb_follow_m`) et au plus 18 s (`amb_chase_s`, 12 s avant). Si le civil disparaît (sortie de la zone, dévoré), il va jusqu'à l'endroit où il l'a
+  vu pour la dernière fois, puis reprend sa route. Un civil rattrapé est dévoré (au contact, à 2,5 m) et se relève en infecté 6 s plus tard, comme avant.
+- **Le calcul reste léger** : au plus 10 trajets d'infectés et 8 trajets de civils par pas de 0,2 s, et les personnages sont parcourus à tour de rôle (le point de départ tourne d'un pas à
+  l'autre) : ni les infectés ni les civils ne sont privés de leur tour quand la foule est dense. Au lot 8, les infectés qui cherchaient une proie et les civils qui fuyaient se partageaient le même budget de trajets, parcouru toujours dans le même ordre : en foule dense, les
+  premiers épuisaient le budget et les civils ne réagissaient que de près.
+- **Leur perte pèse moins** : avec 3 fois plus de civils qui courent devant des infectés qui les suivent, compter chacun comme une perte entière ferait tomber tous les secteurs. Un civil
+  des rues dévoré ou touché par un obus ne pèse que **30 % d'une perte** dans le seuil de défaite et dans la peine du score (`rules.amb_lost_weight`, 1 si la règle manque ; les fractions
+  s'accumulent : 10 civils des rues font 3 pertes). Les compteurs réels (`eaten`, `collateral`, `dead_by`) gardent le vrai nombre de morts, la série est rompue dès qu'un obus touche
+  un civil des rues, et le bilan les range à part (« civils des rues dévorés », « civils des rues tués par vos tirs », avec leur part) ; le briefing le dit.
+- **Le bandeau URGENT** : un infecté qui ne menace que des civils des rues n'est plus qu'une urgence de **niveau 1** (au lieu de 2 ou 4, attraction du viseur 0,5) : sans cela, avec des dizaines de
+  civils qui courent, le bandeau et le viseur assisté de la Recrue auraient sauté d'un infecté à l'autre sans arrêt. Dès qu'un civil à protéger (sorti d'un immeuble) est menacé, c'est lui qui compte.
+
+**Mesuré** (3 décembre 2026, GitHub Actions, parties du robot d'essai décrit dans « Équilibrage » : 16 parties par case, graines 9000 + 31·i, soit les 16 premières des 32 des tableaux du
+26 novembre ; une victoire est comptée à l'aube, ou plus tôt quand il ne reste plus un infecté et que le foyer est rasé).
+
+| Victoires · durée moyenne | Recrue | Vétéran | Cauchemar |
+|---|---|---|---|
+| Quartier latin | 16 / 16 · 279 s | 16 / 16 · 295 s | 16 / 16 · 300 s |
+| Montmartre | 16 / 16 · 296 s | 16 / 16 · 300 s | 10 / 16 · 279 s |
+| Les Halles | 16 / 16 · 291 s | 16 / 16 · 300 s | 9 / 16 · 284 s |
+| La Défense | 16 / 16 · 330 s | 15 / 16 · 328 s | 6 / 16 · 254 s |
+| Stade de France | 16 / 16 · 342 s | 16 / 16 · 352 s | 14 / 16 · 356 s |
+
+| Civils perdus par partie (seuil) | Recrue | Vétéran | Cauchemar |
+|---|---|---|---|
+| Quartier latin | 13,0 (88) | 17,4 (74) | 28,3 (55) |
+| Montmartre | 15,7 (83) | 20,1 (70) | 39,8 (52) |
+| Les Halles | 16,9 (112) | 29,2 (94) | 60,9 (70) |
+| La Défense | 34,6 (128) | 70,0 (108) | 75,9 (80) |
+| Stade de France | 1,2 (136) | 16,1 (115) | 39,4 (85) |
+
+- **Recrue et Vétéran restent faciles pour le robot** : 80 victoires sur 80 en Recrue, 79 sur 80 en Vétéran (à La Défense en Vétéran, 15 sur 16 contre 24 sur 32 le 26 novembre) ; les pertes
+  moyennes restent à moins d'un tiers du seuil, sauf à La Défense en Vétéran (65 %). **Le Cauchemar redevient difficile pour le robot** à quatre secteurs sur cinq : 10, 9 et 6 victoires sur 16 à
+  Montmartre, aux Halles et à La Défense (31, 29 et 11 sur 32 le 26 novembre), 14 sur 16 au Stade (24 sur 32), 16 sur 16 au Quartier latin (32 sur 32). Je n'ai pas isolé la cause : il y a 3 à 13 %
+  d'infectés de plus par seconde, 30 s de moins pour raser le foyer et beaucoup plus de civils des rues dévorés (de 13 à 30 par partie en Cauchemar, 0,3 perte chacun). Je n'y ai pas touché : la demande
+  du 26 novembre allait vers un jeu plus facile, pas vers un Cauchemar sans enjeu.
+- **Civils des rues** (Vétéran) : 7, 11, 20, 19 et 16 dévorés par partie (Quartier latin, Montmartre, Halles, Défense, Stade) pour 160 à 400 qui atteignent une sortie ; de 0,6 à 3 touchés par les obus du robot.
+- **Un joueur qui ne fait rien** (option `--idle`, Vétéran, six graines) perd en 262, 244, 270, 249 et 195 s en moyenne (au plus tôt 241, 211, 246, 230 et 175 s) : avant le lot 10, de 218 à 334 s.
+  Il tombe toujours avant l'aube (300 à 360 s) mais de peu aux secteurs 1 et 3 (30 à 40 s en moyenne).
+- **La poursuite se voit** : sans joueur, à Montmartre, les 90 premières secondes (essai `--lot10`) comptent au plus 14 infectés qui en suivent un civil en même temps (19 différents), 12 civils en
+  fuite à la fois, jamais moins de 97 civils des rues après 10 s, 96 arrivées à une sortie et 3 civils des rues dévorés. Aux Halles, avec un joueur inactif (la sonde laisse courir la foule 300 s, même si le secteur est tombé à 250 s), jusqu'à 90 infectés sont en poursuite
+  en même temps, parmi 320 infectés et 130 civils des rues dans la zone.
+- **Coût de calcul** (sans rendu, joueur inactif, 300 s) : 1,7 ms par pas de simulation en moyenne aux Halles (6,4 ms au pire) et 1,5 ms à Montmartre (7,7 ms au pire). Le rendu de 120 civils et de centaines
+  d'infectés n'a pas été mesuré.
+
+**Interprétations à confirmer.**
+(1) « Retire 2 minutes » : 120 s de moins **dans les cinq secteurs**, avec presque autant d'infectés par seconde (donc 17 à 26 % d'infectés en moins au total). Si vous vouliez la même densité
+d'infectés par seconde mais pas moins d'infectés, ou une durée choisie par secteur, il suffit de changer `duration_s` et les dates des vagues. (2) « À la fin de la partie » : j'ai éparpillé **toute**
+apparition en nombre, pas seulement celles de la fin (le foyer, les dernières vagues, le métro, les objectifs, le départ). (3) « Beaucoup plus » : trois fois plus de civils des rues, et
+**30 % d'une perte chacun** (`amb_lost_weight`) : c'est mon réglage, pas le vôtre ; à 1, chacun compte une perte entière (testé au sens des essais, pas mesuré avec le robot).
+(4) « Les zombies doivent les suivre » : tout infecté libre à 60 m d'un civil des rues le suit, au plus 18 s ; ce n'est pas une chasse sans fin, sinon les infectés auraient quitté les immeubles
+et le jeu aurait changé de nature.
+
+#### Ce qui est vérifié, et ce qui ne l'est pas (lot 10)
+
+- **Vérifié par la suite d'essais** (GitHub Actions, Godot 4.7.2, `--lot10` puis la suite complète, branche de développement) : `--lot10` : **21 vérifications, 0 échec** ; suite complète : **634 vérifications, 0 échec** (140 s). Elles contrôlent les données des cinq missions (durées, infectés par seconde, dates des vagues et du foyer, civils des rues),
+  l'éparpillement (30 infectés d'une grande vague à 24,8 m en moyenne de leur plus proche voisin, contre 1,1 m en grappes ; une vague de 10 sur 10 tronçons différents à 100 m au plus de son point d'apparition ;
+  départ de partie, vague de la mission, groupe d'objectif, sortie par une porte), le poids des civils des rues (seuil, score, bavures, bilan, règle absente), la peur à 40 m, la poursuite et sa fin quand la proie
+  disparaît, le niveau du bandeau URGENT et une partie de 90 s à Montmartre. La syntaxe des scripts modifiés est contrôlée par `gdparse` (gdtoolkit : syntaxe seulement, pas les types).
+- **Non vérifié** : tout ce qui dépend d'un humain ou d'une image. Le rendu de la foule (120 silhouettes qui courent, des infectés qui les suivent : lisibilité de la vue thermique, impression
+  d'une rue « vivante »), le confort du bandeau URGENT avec autant de civils, la fréquence des poursuites et la part de 30 % sont des réglages de départ. Le robot d'essai ne lit ni le bandeau
+  ni le bilan, et ne se sert ni des carrés rouges ni des obus guidés.
+- **Jamais joué par un humain.**
 
 ## Score, séries, étoiles et notes
 
@@ -740,11 +845,11 @@ un secteur ne peut qu'augmenter le total. Les étoiles gagnées en Recrue compte
 
 | Secteur | Ouvert à | Durée | Ce qui le distingue |
 |---|---|---|---|
-| **Quartier latin** (`mission_01`) | 0 étoile | 7 min | Notre-Dame, la Seine et ses îles, le Panthéon, le jardin du Luxembourg ; vagues espacées, seuil de pertes le plus large : le secteur d'apprentissage |
-| **Montmartre** (`mission_02`) | 2 étoiles | 7 min | la butte du Sacré-Cœur, Pigalle, jusqu'à la gare du Nord : ruelles de 6 à 8 m entre des immeubles serrés, où un obus de 105 mm fait des dégâts en chaîne ; nombreux assauts sur les portes |
-| **Les Halles** (`mission_03`) | 4 étoiles | 7 min | le Forum des Halles, Saint-Eustache, Beaubourg, le Louvre : quartier très dense, presque sans parc ; huit bouches de métro, toutes de vraies stations, d'où surgissent des groupes (vague `metro`, annoncée par la radio, bouches repérées en bleu sur la vue et sur la carte tactique ; les quatre autres secteurs ont aussi leurs groupes du métro) |
-| **La Défense** (`mission_04`) | 7 étoiles | 7 min 30 | la Grande Arche et des tours de plus de 100 m qui masquent les tirs, jusqu'à 24 civils par tour, portes d'autant plus solides que l'immeuble est peuplé, plus de coureurs |
-| **Stade de France** (`mission_05`) | 10 étoiles | 8 min | le stade de Saint-Denis et le canal, avec quatre tribunes de 70 à 100 civils ; les assauts visent les tribunes et un obus lourd sur l'une d'elles coûte une grande part du seuil de pertes |
+| **Quartier latin** (`mission_01`) | 0 étoile | 5 min | Notre-Dame, la Seine et ses îles, le Panthéon, le jardin du Luxembourg ; vagues espacées, seuil de pertes le plus large : le secteur d'apprentissage |
+| **Montmartre** (`mission_02`) | 2 étoiles | 5 min | la butte du Sacré-Cœur, Pigalle, jusqu'à la gare du Nord : ruelles de 6 à 8 m entre des immeubles serrés, où un obus de 105 mm fait des dégâts en chaîne ; nombreux assauts sur les portes |
+| **Les Halles** (`mission_03`) | 4 étoiles | 5 min | le Forum des Halles, Saint-Eustache, Beaubourg, le Louvre : quartier très dense, presque sans parc ; huit bouches de métro, toutes de vraies stations, d'où surgissent des groupes (vague `metro`, annoncée par la radio, bouches repérées en bleu sur la vue et sur la carte tactique ; les quatre autres secteurs ont aussi leurs groupes du métro) |
+| **La Défense** (`mission_04`) | 7 étoiles | 5 min 30 | la Grande Arche et des tours de plus de 100 m qui masquent les tirs, jusqu'à 24 civils par tour, portes d'autant plus solides que l'immeuble est peuplé, plus de coureurs |
+| **Stade de France** (`mission_05`) | 10 étoiles | 6 min | le stade de Saint-Denis et le canal, avec quatre tribunes de 70 à 100 civils ; les assauts visent les tribunes et un obus lourd sur l'une d'elles coûte une grande part du seuil de pertes |
 
 **Carte de campagne.** Touche K au briefing et au débriefing : une carte stylisée de la capitale (nord en haut, périphérique, Seine,
 secteurs reliés par une courbe, étoiles gagnées et cadenas sur les secteurs fermés) et, à droite, la fiche du secteur choisi :
@@ -835,10 +940,10 @@ peut porter `"min_level": 1` (0 Recrue, 1 Vétéran, 2 Cauchemar) : elle n'exist
 | Secteur | À toutes les difficultés | Vétéran et Cauchemar seulement (`min_level` 1) |
 |---|---|---|
 | Quartier latin | aucun (le secteur d'apprentissage) | aucun |
-| Montmartre | hurleur à 150 s et à 300 s | aucun |
-| Les Halles | aucun | hurleur à 110 s ; alpha à 210 s et à 310 s |
-| La Défense | aucun | hurleur à 90 s ; colosse à 180 s et à 360 s ; alpha à 270 s |
-| Stade de France | colosse à 110 s et à 310 s ; hurleur à 240 s ; alpha à 390 s | aucun |
+| Montmartre | hurleur à 93 s et à 196 s | aucun |
+| Les Halles | aucun | hurleur à 74 s ; alpha à 132 s et à 198 s |
+| La Défense | aucun | hurleur à 59 s ; colosse à 116 s et à 249 s ; alpha à 178 s |
+| Stade de France | colosse à 74 s et à 214 s ; hurleur à 167 s ; alpha à 282 s | aucun |
 
 **Pourquoi pas en Recrue aux secteurs 3 et 4.** Ces deux secteurs étaient déjà les plus serrés en Recrue pour le robot d'essai
 (voir « Équilibrage »), et les spéciaux y retiraient beaucoup de victoires : sur les mêmes 32 graines, le robot gagnait 44 % des parties
@@ -1067,11 +1172,12 @@ Tout se règle sans toucher au code :
   (`score_targets`) et les conditions d'étoiles (`stars`). Depuis le lot 8 : `zone` (`cx`, `cz`, `radius_m` : le disque jouable ; sans cette clé, toute la carte)
   et, dans `rules`, `seek_ratio` (part des infectés qui cherchent une porte, 0,3 ; 1 si la règle manque), `amb_target` (civils des rues présents en permanence),
   `amb_spawn_s` (secondes entre deux sorties d'immeuble), `amb_fear_m` (distance à laquelle un civil voit un infecté et fuit) et `amb_chase_m` (distance à
-  laquelle un infecté poursuit un civil).
+  laquelle un infecté poursuit un civil). Depuis le lot 10 : `amb_follow_m` (distance jusqu'à laquelle un infecté suit son civil, `amb_chase_m` × 2,5 si la règle manque),
+  `amb_chase_s` (durée maximale d'une poursuite, 12 s si la règle manque) et `amb_lost_weight` (part d'une perte que pèse un civil des rues dans le seuil et dans le score, de 0 à 1 ; 1 si la règle manque).
 
 Types de vagues :
 
-- `streets` : des grappes de 3 à 6 zombies dans les rues, dans un anneau autour de l'orbite.
+- `streets` : `count` zombies dans les rues d'un anneau autour de l'orbite, éparpillés (un par tronçon, à 6 m au moins les uns des autres, par groupes de 12 autour d'un même point d'apparition) ; avant le lot 10, ils arrivaient en grappes de 3 à 6 sur la même rue.
 - `assault` : un groupe de zombies arrive sur la porte d'un immeuble, dont le siège est déjà partiellement avancé.
 - `breach` : un immeuble est déjà infesté.
 - `metro` : un groupe de `count` infectés sort d'une bouche de métro de la zone, choisie entre `r_min` et `r_max` du centre d'orbite, et erre ensemble dans les rues ; la radio le signale.
@@ -1090,7 +1196,7 @@ quand le conseil RASER est OUI (la règle du joueur, voir « Comprendre les pert
 carrés rouges et les obus guidés** : il vise lui-même ce qu'il voit. On ne sait pas comment il se compare à un humain, personne n'ayant
 joué ces niveaux. Chaque case donne le nombre de victoires sur 32 parties (graines 9000 + 31·i : `--bots=32 --seed0=9000`) et la durée
 moyenne d'une partie (une victoire compte pour l'instant où elle est prononcée, à l'aube ou plus tôt quand plus aucun infecté n'est détecté ;
-une défaite pour l'instant de la défaite). Mesures du 26 novembre 2026, **sur les cartes réelles, avec la zone de 600 m, les infectés errants
+une défaite pour l'instant de la défaite). Mesures du 26 novembre 2026 (**avant le lot 10, qui raccourcit les parties de 2 minutes : ses mesures sont dans « Parties plus courtes… (lot 10) »**), **sur les cartes réelles, avec la zone de 600 m, les infectés errants
 et les civils des rues du lot 8** ; entre parenthèses, les victoires du même robot sur les mêmes graines le 25 novembre, avant le lot 8 :
 
 | Secteur | Recrue | Vétéran | Cauchemar |
@@ -1113,8 +1219,8 @@ défaite du niveau, au-delà duquel le secteur tombe) :
 | Stade de France | 11,0 (136) | 14,8 (115) | 36,7 (85) |
 
 Avant l'assouplissement du 24 novembre et avec les anciennes villes générées, le même robot gagnait 44 à 91 % des parties en Recrue, 0 à
-19 % en Vétéran et jamais en Cauchemar. Pour repère, un joueur qui ne fait rien perd un secteur en 218 à 334 s en Vétéran (option `--idle` ;
-174 à 251 s le 25 novembre, avant le lot 8 ; 163 à 233 s le 24 novembre ; 107 à 148 s avant l'assouplissement). À retenir :
+19 % en Vétéran et jamais en Cauchemar. Pour repère, un joueur qui ne fait rien perd un secteur en 218 à 334 s en Vétéran (option `--idle` ; **195 à 270 s
+depuis le lot 10, qui raccourcit les parties de 2 minutes : voir ses mesures plus haut** ; 174 à 251 s le 25 novembre, avant le lot 8 ; 163 à 233 s le 24 novembre ; 107 à 148 s avant l'assouplissement). À retenir :
 
 - **Troisième retour (26 novembre) : « c'est mieux mais pas suffisant ».** Le robot gagne maintenant **toutes ses parties en Recrue et en
   Vétéran dans quatre secteurs sur cinq** (à La Défense : 30 et 24 sur 32), contre 26 à 32 sur 32 en Recrue et 13 à 31 en Vétéran le
@@ -1328,7 +1434,8 @@ godot --headless --path . -s tests/sim_test.gd -- --bots=8
 #             du viseur assisté de la Recrue et de la taille du texte), --lot8 (ne lance que les tests de la zone réduite, du rechargement par arme,
 #             des groupes du métro, des civils des rues et des carrés rouges), --probe8 (mesure sans verdict : la foule du secteur --sector pendant
 #             --secs secondes, avec un décompte toutes les 10 s), --lot9 (ne lance que les tests des lieux stratégiques, du foyer d'infection et de la
-#             Recrue à moitié moins d'infectés)
+#             Recrue à moitié moins d'infectés), --lot10 (ne lance que les tests des parties plus courtes, des vagues éparpillées, des civils des rues
+#             qui fuient et des infectés qui les suivent)
 #   mesures, sans tests : --vis (part des rues et des portes visibles depuis l'orbite, par secteur) et --idle (temps que
 #             met un secteur à tomber si le joueur ne fait rien, sur six graines)
 # exemple : équilibrage de La Défense en Cauchemar
@@ -1394,6 +1501,10 @@ Les messages d'erreur ALSA (pas de carte son) et « ObjectDB instances leaked »
 ```bash
 git tag v1.1.0 && git push origin v1.1.0
 ```
+
+**Mesurer sans compiler.** *Run workflow* propose aussi une case « test_args » : si elle n'est pas vide, seul le job d'essais tourne (pas d'export) et le lanceur
+reçoit ces options, par exemple `--lot10` (un seul lot), `--bots=4` (la suite complète) ou `--botsonly --bots=16 --sector=mission_02 --level=veteran --seed0=9000`
+(parties du robot pour l'équilibrage) ; le journal est dans la tâche « Essais du jeu ».
 
 Avant de fabriquer quoi que ce soit, le workflow lance la suite d'essais, vérifie que la version est la même dans `project.godot` et
 dans `export_presets.cfg` (à changer aux deux endroits : `application/version`, `application/short_version`, `application/file_version`),
@@ -1468,13 +1579,13 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
 - L'ordre des priorités (bandeau, flèche, aimant) est une heuristique, pas une mesure de ce qui sauve le plus de civils.
 - La taille du texte ne change que l'écran de jeu, l'aide et la pause : les menus gardent leurs 12 à 15 px. Au texte très grand, sur une fenêtre de 720 lignes, des textes
   peuvent se toucher (chiffres dans « Savoir quoi faire maintenant ») ; les contrôles de chevauchement ne portent que sur les scènes d'essai.
-- **Le lot 8 n'a jamais été joué par un humain.** La zone de 600 m, les carrés rouges et les tirs guidés, le nombre et le comportement des civils des rues, les groupes
+- **Le lot 8 n'a jamais été joué par un humain.** La zone de 600 m, les carrés rouges et les tirs guidés, le nombre et le comportement des civils des rues (revus au lot 10), les groupes
   du métro, la part de 30 % de chercheurs de porte et le rechargement par arme sont des réglages de départ, vérifiés par des essais, des mesures de simulation et des captures.
   Le robot d'essai ne se sert ni des carrés ni des obus guidés : les chiffres d'équilibrage ne mesurent pas leur effet.
 - **« Restreindre le périmètre par 2 » est une interprétation** : la dimension de la zone est divisée par deux (surface ÷ 5). Voir « Zone réduite… (lot 8) » pour passer à une autre lecture.
 - **Le tir guidé est une abstraction de jeu** : un obus de 25 mm ou de 40 mm ne se guide pas. Il ne joue que pour un infecté entouré d'un carré rouge, jamais sur un immeuble à raser,
   et il rend moins utile de regarder derrière les immeubles (la rue masquée reste atteignable). Mettre `lock` à 0 dans `data/difficulty.json` le supprime, avec les carrés.
-- Les civils des rues ne comptent jamais comme sauvés mais comptent comme perdus s'ils sont dévorés ou touchés : ils ne peuvent que coûter des points. `amb_target` à 0
+- Les civils des rues ne comptent jamais comme sauvés mais comptent comme perdus s'ils sont dévorés ou touchés (à raison de `amb_lost_weight`, 30 % d'une perte, depuis le lot 10) : ils ne peuvent que coûter des points. `amb_target` à 0
   dans les missions les supprime ; une valeur plus haute remplit davantage les rues (la foule est limitée à 1 024 personnages, dont 420 infectés au plus).
 - Les bouches de métro sont de vraies stations pour 8 / 4 / 2 / 2 / 0 d'entre elles (Halles, Quartier latin, Montmartre, La Défense, Stade de France) ; les autres sont des carrefours.
   Le décor hors du disque de 600 m est toujours dessiné, mais vide.
@@ -1486,3 +1597,5 @@ leurs licences, leurs attributions obligatoires et ce qui n'a pas été vérifi�
   `tools/city/stations.json` remplace le dépôt de stations de métro d'origine, dont l'accès a été refusé : ses positions sont celles des accès déjà placés, un peu approchées (voir `tools/city/README.md`).
 - **Le foyer d'infection n'a jamais été joué par un humain** : le lot 9 est couvert par la suite d'essais, qui passe (voir « Ce qui est vérifié, et ce qui ne l'est pas (lot 9) »). Le foyer est obligatoire pour gagner à tous les
   niveaux ; sa date, sa solidité, sa cadence et sa prime sont des valeurs de départ. Les répliques radio du foyer n'ont pas de voix enregistrée (texte seulement).
+- **Le lot 10 n'a jamais été joué par un humain, ni regardé.** Les durées de 5 à 6 minutes, l'éparpillement des apparitions, les 90 à 135 civils des rues qui fuient à 60 m et que les infectés suivent,
+  et leur poids de 30 % d'une perte (`amb_lost_weight`, mon réglage) sont des valeurs de départ, vérifiées par des essais et par des parties du robot, sans capture : le rendu de la foule (lisibilité, impression de rue vivante, coût d'affichage de 120 civils et de centaines d'infectés) n'a pas été vu. **Le Cauchemar est plus difficile pour le robot qu'avant** (6 à 16 victoires sur 16 selon le secteur) : je ne l'ai pas rééquilibré. Les parties étant plus courtes de 2 minutes, les mesures du 26 novembre (« Équilibrage ») sont celles d'avant ; les valeurs en vigueur sont dans `data/mission_0*.json`.
