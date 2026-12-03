@@ -1495,28 +1495,38 @@ Les messages d'erreur ALSA (pas de carte son) et « ObjectDB instances leaked »
 | macOS (Apple Silicon et Intel) | `Stryge-<version>-macos-universal.dmg` | `hdiutil` sur un runner macOS | glisser Stryge dans Applications ; premier lancement : voir `packaging/macos/LISEZMOI.txt` (copié dans l'image) |
 
 **Obtenir les fichiers.** Onglet *Actions* du dépôt > *Compilation (exe, deb, dmg)* > *Run workflow* : les trois fichiers sont dans les
-*Artifacts* de l'exécution. Pour une *Release* GitHub (fichiers + `SHA256SUMS.txt`), pousser une étiquette qui correspond à
-`config/version` de `project.godot` (aujourd'hui `1.2.0`) :
+*Artifacts* de l'exécution. Pour une *Release* GitHub (fichiers + `SHA256SUMS.txt`), pousser une étiquette **`v` ou `V` suivie de n'importe quel numéro de série** :
 
 ```bash
-git tag v1.2.0 && git push origin v1.2.0
+git tag v1.3.0 && git push origin v1.3.0      # ou V2, v1.4.0-beta1, v2026-12-03...
 ```
 
-Créer une *Release* depuis le site de GitHub crée aussi l'étiquette : **la version du jeu doit donc déjà être à jour sur `main`** avant de la créer. Sinon le job d'export
-s'arrête à l'étape « Version du jeu » (« l'étiquette v1.2.0 ne correspond pas à la version v1.1.0 de `project.godot` ») et rien n'est produit ; c'est arrivé pour `v1.1.0`, puis pour `v1.2.0`.
-Pour reprendre : mettre la version à jour (voir plus bas), fusionner sur `main`, puis **déplacer l'étiquette** sur le nouveau commit, sans toucher à la Release (ses fichiers
-y sont joints à la fin de l'exécution) ; relancer l'exécution échouée ne servirait à rien, elle rejouerait l'ancien commit :
+Créer une *Release* depuis le site de GitHub, avec une nouvelle étiquette, revient au même : une Release créée ainsi à la main est conservée (titre et texte),
+les fichiers y sont joints à la fin de l'exécution.
+
+**Le numéro de série est celui de l'étiquette.** Le workflow l'écrit dans `project.godot` (`config/version`) et dans `export_presets.cfg` au début de la compilation :
+il n'y a rien à modifier dans le dépôt pour changer de version. (Jusqu'à `v1.2.0`, l'étiquette devait être identique à `config/version` ; `v1.1.0` puis `v1.2.0` ont échoué pour cette raison.)
+Le numéro entier nomme les fichiers (`Stryge-1.4.0-beta1-windows-x86_64.exe`, `stryge_1.4.0-beta1_amd64.deb`, `Stryge-1.4.0-beta1-macos-universal.dmg`) et la Release ;
+Windows reçoit quatre nombres et macOS trois, pris au début du numéro et complétés par des zéros (`1.4.0-beta1` : 1.4.0.0 et 1.4.0 ; `V2` : 2.0.0.0 et 2.0.0 ; 65535 au plus par nombre).
+Sont acceptés un `v` ou un `V`, puis un numéro qui commence par un chiffre et finit par un chiffre ou une lettre, avec des lettres, des chiffres, des points et des tirets
+(`v1.3.0`, `V2`, `v1.4.0-beta1`, `v2026-12-03`). Tout le reste (pas de `v`, espace, `_`, `+`, `~`...) est refusé, avec un message, par l'étape « Version du jeu » : rien n'est fabriqué.
+*Run workflow* propose une case « version » (même règle, avec le `v`) pour fabriquer les fichiers avec un autre numéro **sans étiquette et sans publier de Release** ; vide, c'est la
+version du dépôt qui est utilisée (aujourd'hui `1.2.0`, dans `project.godot` et dans `export_presets.cfg` : le workflow vérifie qu'elle est la même aux deux endroits).
+
+**Si une exécution sur étiquette échoue.** Regarder d'abord l'étape en échec. Si le code n'y est pour rien (par exemple « The job was not acquired by Runner of type hosted » :
+GitHub n'a pas trouvé de machine macOS libre pour le `.dmg`, comme pour `v1.2.0` le 3 décembre 2026), ouvrir l'exécution et cliquer *Re-run failed jobs* : seuls les travaux en échec reprennent,
+avec les fichiers déjà fabriqués, et la Release est publiée à la fin. Si c'est le code qui est en cause : corriger, fusionner sur `main`, puis **déplacer l'étiquette** sur le nouveau commit
+(relancer l'exécution échouée rejouerait l'ancien commit) ; la Release déjà créée est conservée :
 
 ```bash
-git fetch origin && git tag -f v1.2.0 origin/main && git push -f origin v1.2.0
+git fetch origin && git tag -f v1.3.0 origin/main && git push -f origin v1.3.0
 ```
 
 **Mesurer sans compiler.** *Run workflow* propose aussi une case « test_args » : si elle n'est pas vide, seul le job d'essais tourne (pas d'export) et le lanceur
 reçoit ces options, par exemple `--lot10` (un seul lot), `--bots=4` (la suite complète) ou `--botsonly --bots=16 --sector=mission_02 --level=veteran --seed0=9000`
 (parties du robot pour l'équilibrage) ; le journal est dans la tâche « Essais du jeu ».
 
-Avant de fabriquer quoi que ce soit, le workflow lance la suite d'essais, vérifie que la version est la même dans `project.godot` et
-dans `export_presets.cfg` (à changer aux deux endroits : `application/version`, `application/short_version`, `application/file_version`),
+Avant de fabriquer quoi que ce soit, le workflow lance la suite d'essais et fixe le numéro de série (étape « Version du jeu », voir plus haut),
 puis **fait tourner le binaire exporté lui-même** (Linux, macOS, et l'`.exe` sous Windows) avec l'option `-- --export-check` (`scripts/dev/export_check.gd`), qui contrôle
 que les données JSON, les sons et les shaders sont bien dans le paquet.
 
