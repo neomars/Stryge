@@ -2,9 +2,10 @@ extends RefCounted
 ## Atelier de l'équipage : améliorations des armes, capteurs, équipage, médailles et personnalisation.
 ## Écran de contrôles Godot construit par Screens ; les achats passent par le profil (ctx.profile).
 
+const Lang := preload("res://scripts/core/lang.gd")
 const UiKit := preload("res://scripts/ui/ui_kit.gd")
 
-const TAB_NAMES := ["25 MM", "40 MM", "105 MM", "CAPTEURS", "ÉQUIPAGE", "APPUIS", "MÉDAILLES", "PERSONNALISER"]
+const TAB_NAMES := ["25 MM", "40 MM", "105 MM", "CAPTEURS", "ÉQUIPAGE", "APPUIS", "MÉDAILLES", "PERSONNALISER"]       # i18n
 const TAB_CATS := ["weapon_0", "weapon_1", "weapon_2", "sensor", "crew", "support"]
 
 var scr                                     # Screens
@@ -24,7 +25,7 @@ func setup(p_scr, p_ctx) -> void:
 
 func build(v: VBoxContainer, first_tab: int = 0) -> void:
 	tab = clampi(first_tab, 0, TAB_NAMES.size() - 1)
-	v.add_child(UiKit.label("ATELIER DE L'ÉQUIPAGE", 30, UiKit.MAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UiKit.label(Lang.t("ATELIER DE L'ÉQUIPAGE"), 30, UiKit.MAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	_head = VBoxContainer.new()
 	v.add_child(_head)
 	v.add_child(UiKit.hline())
@@ -34,7 +35,7 @@ func build(v: VBoxContainer, first_tab: int = 0) -> void:
 	_tab_buttons.clear()
 	for i in TAB_NAMES.size():
 		var b := Button.new()
-		b.text = TAB_NAMES[i]
+		b.text = Lang.t(TAB_NAMES[i])
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(104, 32)
@@ -49,10 +50,10 @@ func build(v: VBoxContainer, first_tab: int = 0) -> void:
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 16)
 	v.add_child(bar)
-	var hint := UiKit.label("←  →  pour changer de rubrique", 12, UiKit.DIM)
+	var hint := UiKit.label(Lang.t("←  →  pour changer de rubrique"), 12, UiKit.DIM)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(hint)
-	var back := UiKit.button("Retour   (Échap)", Callable(scr, "close_hangar"), 220.0)
+	var back := UiKit.button(Lang.t("Retour   (Échap)"), Callable(scr, "close_hangar"), 220.0)
 	bar.add_child(back)
 	show_tab(tab)
 
@@ -96,15 +97,15 @@ func _refresh() -> void:
 	gv.add_theme_constant_override("separation", 0)
 	gv.add_child(UiKit.label(prof.grade_name().to_upper(), 20, UiKit.MAIN))
 	var gp: Vector2i = prof.grade_progress()
-	gv.add_child(UiKit.label("XP %s / %s" % [UiKit.thousands(gp.x), UiKit.thousands(gp.y)] if gp.y > 0 else "Grade maximal", 13, UiKit.DIM))
+	gv.add_child(UiKit.label(Lang.t("XP %s / %s") % [UiKit.thousands(gp.x), UiKit.thousands(gp.y)] if gp.y > 0 else Lang.t("Grade maximal"), 13, UiKit.DIM))
 	h.add_child(gv)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", 0)
-	cv.add_child(UiKit.label("%s  CRÉDITS D'APPUI" % UiKit.thousands(prof.credits), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT))
-	cv.add_child(UiKit.label("%d / %d médailles   ·   %d / %d niveaux d'amélioration" % [prof.medal_count(), prof.defs.medal_list.size(), prof.total_levels(), prof.defs.total_upgrade_levels()], 13, UiKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
+	cv.add_child(UiKit.label(Lang.t("%s  CRÉDITS D'APPUI") % UiKit.thousands(prof.credits), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT))
+	cv.add_child(UiKit.label(Lang.t("%d / %d médailles   ·   %d / %d niveaux d'amélioration") % [prof.medal_count(), prof.defs.medal_list.size(), prof.total_levels(), prof.defs.total_upgrade_levels()], 13, UiKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
 	h.add_child(cv)
 	_clear(_body)
 	if tab < TAB_CATS.size():
@@ -150,10 +151,10 @@ func _upgrade_row(it: Dictionary) -> Control:
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(tx)
 	if lv > 0:
-		info.add_child(UiKit.label("Actuel : " + str(it["levels"][lv - 1]["desc"]), 13, UiKit.GOOD))
+		info.add_child(UiKit.label(Lang.t("Actuel : %s") % str(it["levels"][lv - 1]["desc"]), 13, UiKit.GOOD))
 	var nl: Dictionary = prof.next_level(id)
 	if not nl.is_empty():
-		info.add_child(UiKit.label("Prochain : " + str(nl["desc"]), 13, UiKit.GOLD))
+		info.add_child(UiKit.label(Lang.t("Prochain : %s") % str(nl["desc"]), 13, UiKit.GOLD))
 	var pips := UiKit.Pips.new()
 	pips.setup(lv, mx)
 	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -168,10 +169,10 @@ func _upgrade_row(it: Dictionary) -> Control:
 	btn.custom_minimum_size = Vector2(210, 34)
 	btn.add_theme_font_size_override("font_size", 15)
 	if nl.is_empty():
-		btn.text = "NIVEAU MAXIMAL"
+		btn.text = Lang.t("NIVEAU MAXIMAL")
 		btn.disabled = true
 	else:
-		btn.text = "Acheter · %s CA" % UiKit.thousands(int(nl["cost"]))
+		btn.text = Lang.t("Acheter · %s CA") % UiKit.thousands(int(nl["cost"]))
 		var chk: Dictionary = prof.can_buy(id)
 		btn.disabled = not chk["ok"]
 		btn.pressed.connect(_buy.bind(id))
@@ -191,7 +192,7 @@ func _buy(id: String) -> void:
 		var meds: Array = prof.check_medals()
 		prof.save()
 		for m in meds:
-			scr.toast("Médaille obtenue : %s" % str(prof.defs.medal_by_id[str(m[0])]["name"]))
+			scr.toast(Lang.t("Médaille obtenue : %s") % str(prof.defs.medal_by_id[str(m[0])]["name"]))
 		_refresh()
 
 
@@ -302,20 +303,20 @@ func _cosmetic_tile(c: Dictionary) -> Control:
 	b.custom_minimum_size = Vector2(0, 28)
 	b.add_theme_font_size_override("font_size", 13)
 	if on:
-		b.text = "ÉQUIPÉ"
+		b.text = Lang.t("ÉQUIPÉ")
 		b.disabled = true
 	elif open:
-		b.text = "Équiper"
+		b.text = Lang.t("Équiper")
 		b.pressed.connect(_equip.bind(sid, id))
 	elif c["unlock"].has("cost"):
 		var chk: Dictionary = prof.can_buy_cosmetic(id)
-		b.text = "Acheter · %d CA" % int(c["unlock"]["cost"])
+		b.text = Lang.t("Acheter · %d CA") % int(c["unlock"]["cost"])
 		b.disabled = not chk["ok"]
 		b.pressed.connect(_buy_cosmetic.bind(id))
 		if not chk["ok"]:
 			b.tooltip_text = str(chk["why"])
 	else:
-		b.text = "Verrouillé"
+		b.text = Lang.t("Verrouillé")
 		b.disabled = true
 	v.add_child(b)
 	if not open:
@@ -356,6 +357,6 @@ func _buy_cosmetic(id: String) -> void:
 		var meds: Array = prof.check_medals()
 		prof.save()
 		for m in meds:
-			scr.toast("Médaille obtenue : %s" % str(prof.defs.medal_by_id[str(m[0])]["name"]))
+			scr.toast(Lang.t("Médaille obtenue : %s") % str(prof.defs.medal_by_id[str(m[0])]["name"]))
 		scr.apply_cosmetics()
 		_refresh()

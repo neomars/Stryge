@@ -29,6 +29,8 @@ const Mutators := preload("res://scripts/meta/mutators.gd")
 const Daily := preload("res://scripts/meta/daily.gd")
 const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Lang := preload("res://scripts/core/lang.gd")
+const Updater := preload("res://scripts/meta/updater.gd")
 
 var failures := 0
 var n_bots := 4
@@ -46,6 +48,7 @@ var lot7_only := false           # --lot7 : seulement les essais de la priorité
 var lot8_only := false           # --lot8 : seulement les essais du lot 8 (zone réduite, cadence par arme, métro, civils de la rue, carrés rouges)
 var lot9_only := false           # --lot9 : seulement les essais du lot 9 (lieux stratégiques, foyer d'infection, Recrue à moitié moins d'infectés)
 var lot10_only := false          # --lot10 : seulement les essais du lot 10 (parties plus courtes, vagues éparpillées, rues peuplées de civils qui fuient)
+var lot11_only := false          # --lot11 : seulement les essais du lot 11 (langues, mise à jour depuis GitHub)
 var probe8 := false              # --probe8 : mesure (sans verdict) du comportement de la foule dans le secteur --sector sur --secs secondes
 var probe_secs := 120.0
 var lot5_only := false          # --lot5 : ne lance que les tests des mutateurs, spéciaux, appuis et modes de jeu (itération rapide)
@@ -185,6 +188,8 @@ func _initialize() -> void:
 			lot9_only = true
 		elif a == "--lot10":
 			lot10_only = true
+		elif a == "--lot11":
+			lot11_only = true
 		elif a == "--probe8":
 			probe8 = true
 		elif a.begins_with("--secs="):
@@ -221,6 +226,11 @@ func _process(_delta: float) -> bool:
 	if probe8:
 		_probe8()
 		quit(0)
+		return true
+	if lot11_only:
+		_test_lot11()
+		print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
+		quit(1 if failures > 0 else 0)
 		return true
 	if lot10_only:
 		_test_lot10()
@@ -279,6 +289,7 @@ func _process(_delta: float) -> bool:
 	_test_lot8()
 	_test_lot9()
 	_test_lot10()
+	_test_lot11()
 	_test_idle_game()
 	_test_bot_games()
 	print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
@@ -5267,3 +5278,375 @@ func _lot10_game() -> void:
 	_check(max_fear >= 4 and cr.amb_out >= 40,
 			"les civils détalent (jusqu'à %d en fuite en même temps) et %d atteignent une sortie ; dévorés dans la rue : %d (%d pertes comptées sur %d)" % [max_fear, cr.amb_out, int(d.dead_amb["street"]), d.lost, d.max_lost])
 	_check(ms < 40.0, "la foule reste légère malgré les poursuites : %.1f ms par pas de simulation en moyenne" % ms)
+
+
+# ---------------------------------------------------------------- lot 11 : langues
+
+func _lot11_read(path: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if d is Dictionary else {}
+
+
+func _test_lot11() -> void:
+	print("# lot 11 : langues")
+	if Engine.has_meta("pnc_lang"):
+		Engine.remove_meta("pnc_lang")
+	_lot11_tables()
+	_lot11_choice()
+	_lot11_plurals()
+	_lot11_data()
+	_lot11_format()
+	Lang.use("fr")
+	print("# lot 11 : mise à jour depuis les Releases GitHub")
+	_lot11_versions()
+	_lot11_release()
+	_lot11_files()
+	_lot11_updater()
+	Lang.use("fr")                                  # les autres essais se déroulent en français
+
+
+## Les quatre tables contiennent les mêmes textes, tous traduits, et la langue en cours les applique.
+func _lot11_tables() -> void:
+	var nuit := {"en": "Endless Night", "es": "Noche interminable", "ru": "Бесконечная ночь", "de": "Endlose Nacht"}
+	var ref := _lot11_read("res://data/lang/en.json")
+	var ref_t: Dictionary = ref.get("t", {})
+	var ref_n: Dictionary = ref.get("n", {})
+	_check(ref_t.size() >= 1000, "la table anglaise a plus de mille textes (%d)" % ref_t.size())
+	for c in ["en", "es", "ru", "de"]:
+		var tab := _lot11_read("res://data/lang/%s.json" % c)
+		var t: Dictionary = tab.get("t", {})
+		var n: Dictionary = tab.get("n", {})
+		_check(t.size() == ref_t.size() and n.size() == ref_n.size(),
+				"[%s] mêmes textes que la table anglaise (%d textes, %d pluriels)" % [c, t.size(), n.size()])
+		var empty := 0
+		for k in t:
+			if str(t[k]) == "":
+				empty += 1
+		for k in n:
+			var forms: Array = n[k]
+			if forms.size() != (3 if c == "ru" else 2) or forms.has(""):
+				empty += 1
+		_check(empty == 0, "[%s] aucune traduction vide, et le bon nombre de formes de pluriel" % c)
+		Lang.use(c)
+		_check(Lang.code == c and Lang.t("Nuit blanche") == str(nuit[c]), "[%s] « Nuit blanche » devient « %s »" % [c, str(nuit[c])])
+		_check(Lang.t("Un texte que personne n'a jamais traduit") == "Un texte que personne n'a jamais traduit",
+				"[%s] un texte sans traduction reste en français" % c)
+	Lang.use("fr")
+	_check(Lang.t("Nuit blanche") == "Nuit blanche" and Lang.has_voices(), "en français : le texte est rendu tel quel et la radio parle")
+	Lang.use("xx")
+	_check(Lang.code == "fr", "une langue inconnue donne le français")
+	Lang.use("de")
+	_check(not Lang.has_voices(), "en allemand, la radio n'a que son texte (voix enregistrées en français)")
+	_check(Lang.name_of() == "Deutsch" and Lang.name_of("ru") == "Русский" and Lang.name_of("fr") == "Français", "chaque langue porte son propre nom")
+
+
+## Ordre de priorité du choix : --lang, choix fait en jeu, réglage du profil, français pour les essais.
+func _lot11_choice() -> void:
+	_check(Lang.start({"lang": "ru"}, "") == "ru", "--lang=ru choisit le russe")
+	_check(Lang.start({"lang": "ES"}, "") == "es", "le code de langue n'est pas sensible à la casse")
+	_check(Lang.start({}, "") == "fr", "sans profil ni option, les essais restent en français (et ignorent la langue du système)")
+	_check(Lang.start({"lang": "klingon"}, "") == "fr", "un code inconnu donne le français")
+	var path := "user://pnc_test_lang_profile.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"settings": {"lang": "de"}}))
+	f.close()
+	_check(Lang.saved(path) == "de", "le profil retient la langue choisie")
+	_check(Lang.start({}, path) == "de", "le réglage du profil est repris au démarrage")
+	_check(Lang.start({"lang": "en"}, path) == "en", "l'option --lang l'emporte sur le profil")
+	Engine.set_meta("pnc_lang", "es")
+	_check(Lang.start({"lang": "en"}, path) == "es", "le choix fait en jeu l'emporte (la scène est rechargée à chaque changement)")
+	Engine.remove_meta("pnc_lang")
+	Lang.use("fr")
+	_check(Lang.saved("user://pnc_test_lang_absent.json") == "" and Lang.saved("") == "", "sans fichier de profil : aucune langue enregistrée")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# la préférence du profil est enregistrée et relue par la classe Profile
+	var prof = _new_profile("user://pnc_test_lang_profile2.json")
+	prof.settings["lang"] = "ru"
+	_check(prof.save(), "le profil s'enregistre avec la langue choisie")
+	var back = _new_profile("user://pnc_test_lang_profile2.json")
+	back.load_file()
+	_check(str(back.settings.get("lang", "")) == "ru", "la langue enregistrée est relue par le profil")
+	for ext in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pnc_test_lang_profile2.json" + ext))
+
+
+## Pluriels : une forme en français (0 et 1 au singulier), deux en anglais, espagnol, allemand, trois en russe.
+func _lot11_plurals() -> void:
+	Lang.use("fr")
+	_check(Lang.n("%d civil", "%d civils", 0) == "%d civil" and Lang.n("%d civil", "%d civils", 1) == "%d civil" and Lang.n("%d civil", "%d civils", 2) == "%d civils",
+			"français : 0 et 1 au singulier, 2 et plus au pluriel")
+	for c in ["en", "es", "de"]:
+		Lang.use(c)
+		_check(Lang.plural_index(0) == 1 and Lang.plural_index(1) == 0 and Lang.plural_index(2) == 1 and Lang.plural_index(21) == 1,
+				"[%s] 1 au singulier, 0 et le reste au pluriel" % c)
+	Lang.use("ru")
+	var expect := {0: 2, 1: 0, 2: 1, 3: 1, 4: 1, 5: 2, 10: 2, 11: 2, 12: 2, 13: 2, 14: 2, 15: 2, 20: 2, 21: 0, 22: 1, 24: 1, 25: 2,
+			100: 2, 101: 0, 102: 1, 111: 2, 112: 2, 121: 0, 1000: 2}
+	var bad: Array = []
+	for k in expect:
+		if Lang.plural_index(int(k)) != int(expect[k]):
+			bad.append("%d -> %d" % [int(k), Lang.plural_index(int(k))])
+	_check(bad.is_empty(), "russe : 1, 21... / 2-4, 22-24... / 0, 5-20, 25... (11 à 14 au pluriel général) %s" % str(bad))
+	# chaque pluriel des tables rend la forme prévue pour ce nombre
+	for c in ["en", "es", "ru", "de"]:
+		Lang.use(c)
+		var nn: Dictionary = _lot11_read("res://data/lang/%s.json" % c).get("n", {})
+		var ok := nn.size() > 0
+		for key in nn:
+			var forms: Array = nn[key]
+			for count in [0, 1, 2, 3, 5, 11, 21, 22, 100]:
+				var want := str(forms[mini(Lang.plural_index(int(count)), forms.size() - 1)])
+				if Lang.n(str(key), str(key), int(count)) != want:
+					ok = false
+		_check(ok, "[%s] Lang.n rend la bonne forme pour chacun des %d textes à pluriel" % [c, nn.size()])
+	Lang.use("ru")
+	var one: String = Lang.n("il manque %d crédit", "il manque %d crédits", 1) % 1
+	var few: String = Lang.n("il manque %d crédit", "il manque %d crédits", 3) % 3
+	var many: String = Lang.n("il manque %d crédit", "il manque %d crédits", 7) % 7
+	_check(one.contains("1 кредита") and few.contains("3 кредитов") and many.contains("7 кредитов"), "russe : « %s » / « %s » / « %s »" % [one, few, many])
+	Lang.use("en")
+	_check((Lang.n("il manque %d crédit", "il manque %d crédits", 1) % 1).contains("1 credit short")
+			and (Lang.n("il manque %d crédit", "il manque %d crédits", 4) % 4).contains("4 credits short"), "anglais : « 1 credit short » / « 4 credits short »")
+
+
+## Les fichiers de données sont traduits à la lecture, sans toucher aux identifiants ni aux nombres.
+func _lot11_data() -> void:
+	var names := {"fr": "Brouillard", "en": "Fog", "es": "Niebla", "ru": "Туман", "de": "Nebel"}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		var raw := _lot11_read("res://data/mutators.json")
+		var tree = Lang.data("mutators", raw)
+		var fog: Dictionary = {}
+		for m in (tree as Dictionary).get("mutators", []):
+			if str((m as Dictionary).get("id", "")) == "fog":
+				fog = m
+		_check(str(fog.get("id", "")) == "fog" and str(fog.get("name", "")) == str(names[c]) and float(fog.get("bonus", 0.0)) == 0.12,
+				"[%s] le mutateur « fog » s'appelle « %s » (identifiant et bonus inchangés)" % [c, str(names[c])])
+		if c != "fr":
+			_check(str(fog.get("text", "")) != "" and not str(fog.get("text", "")).contains("Un air humide"), "[%s] son texte est traduit" % c)
+	# la radio : atomes « voix|texte affiché », étiquettes des interlocuteurs et valeurs des gabarits
+	Lang.use("en")
+	var radio = Lang.data("radio_script", _lot11_read("res://data/radio_script.json"))
+	var sp: Dictionary = radio.get("speakers", {})
+	_check(str((sp.get("tireur", {}) as Dictionary).get("label", "")) == "GUNNER" and str((sp.get("base", {}) as Dictionary).get("label", "")) == "LUTÈCE",
+			"radio : l'étiquette du tireur est traduite, l'indicatif de la base est conservé")
+	var dirs: Array = (radio.get("slots", {}) as Dictionary).get("dir", {}).get("values", [])
+	_check(dirs.size() == 8 and str(dirs[0]) == "north" and str(dirs[2]) == "east", "radio : les huit directions sont traduites (%s)" % str(dirs))
+	# sans traduction (français), l'arbre est rendu tel quel
+	Lang.use("fr")
+	var same = Lang.data("mutators", _lot11_read("res://data/mutators.json"))
+	_check(str(((same as Dictionary)["mutators"] as Array)[0]["name"]) == "Brouillard", "en français, les données ne changent pas")
+
+
+## Nombres, décimales, rangs et dates dans chaque langue.
+func _lot11_format() -> void:
+	var sep := {"fr": " ", "en": ",", "es": ".", "ru": " ", "de": "."}
+	var ordn := {"fr": ["1er", "2e", "3e"], "en": ["1st", "2nd", "3rd"], "es": ["1.º", "2.º", "3.º"], "ru": ["1-е", "2-е", "3-е"], "de": ["1.", "2.", "3."]}
+	var long_date := {"fr": "23 novembre 2026", "en": "November 23, 2026", "es": "23 de noviembre de 2026", "ru": "23 ноября 2026 г.", "de": "23. November 2026"}
+	var short_date := {"fr": "23 nov.", "en": "Nov 23", "es": "23 nov.", "ru": "23 нояб.", "de": "23. Nov."}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		var sp := str(sep[c])
+		_check(Lang.thousands(12345) == "12" + sp + "345" and Lang.thousands(1000) == "1" + sp + "000" and Lang.thousands(999) == "999" and Lang.thousands(1234567) == "1" + sp + "234" + sp + "567",
+				"[%s] milliers : %s" % [c, Lang.thousands(1234567)])
+		_check(Lang.thousands(-1234567) == "-1" + sp + "234" + sp + "567" and Lang.thousands(0) == "0", "[%s] nombres négatifs et zéro : %s" % [c, Lang.thousands(-1234567)])
+		_check(Lang.dec("1.5") == ("1.5" if c == "en" else "1,5"), "[%s] séparateur décimal : %s" % [c, Lang.dec("1.5")])
+		var o: Array = ordn[c]
+		_check(Lang.ordinal(1) == str(o[0]) and Lang.ordinal(2) == str(o[1]) and Lang.ordinal(3) == str(o[2]), "[%s] rangs : %s %s %s" % [c, Lang.ordinal(1), Lang.ordinal(2), Lang.ordinal(3)])
+		_check(Lang.date("2026-11-23") == str(long_date[c]), "[%s] date longue : %s" % [c, Lang.date("2026-11-23")])
+		_check(Lang.date("2026-11-23", true) == str(short_date[c]), "[%s] date courte : %s" % [c, Lang.date("2026-11-23", true)])
+		_check(Lang.date("pas une date") == "pas une date" and Lang.date("2026-13-40") != "", "[%s] une date illisible ne casse rien" % c)
+	Lang.use("en")
+	_check(Lang.ordinal(11) == "11th" and Lang.ordinal(12) == "12th" and Lang.ordinal(13) == "13th" and Lang.ordinal(21) == "21st" and Lang.ordinal(22) == "22nd" and Lang.ordinal(23) == "23rd" and Lang.ordinal(101) == "101st",
+			"anglais : 11th, 12th, 13th mais 21st, 22nd, 23rd")
+	Lang.use("fr")
+	_check(Lang.date("2026-12-01") == "1er décembre 2026", "français : le premier du mois s'écrit « 1er »")
+
+
+# ---------------------------------------------------------------- lot 11 : mise à jour depuis GitHub (sans réseau : réponses fabriquées)
+
+func _lot11_versions() -> void:
+	var table := [
+		["1.2.0", "1.2.0", 0], ["v1.2.0", "V1.2.0", 0], ["1.3", "1.3.0", 0], ["1.10.0", "1.9.9", 1], ["1.2.0", "1.10.0", -1], ["2", "1.99.99", 1],
+		["V2", "v1.9", 1], ["1.4.0-beta1", "1.4.0", -1], ["1.4.0", "1.4.0-rc1", 1], ["1.4.0-beta2", "1.4.0-beta10", -1], ["1.4.0-rc1", "1.4.0-beta9", 1],
+		["1.4.0+build5", "1.4.0", 0], ["v1.2.0.1", "1.2.0", 1], ["1.0.0", "0.9.9", 1], ["abc", "1.0", -1], ["", "1.0", -1], ["abc", "def", 0],
+	]
+	var bad := 0
+	for c in table:
+		var r := Updater.compare(str(c[0]), str(c[1]))
+		var back := Updater.compare(str(c[1]), str(c[0]))
+		if r != int(c[2]) or back != -int(c[2]):
+			bad += 1
+			print("    compare(%s, %s) = %d (attendu %d), à l'envers %d" % [c[0], c[1], r, c[2], back])
+	_check(bad == 0, "comparaison de numéros : 1.10 > 1.9, 1.3 = 1.3.0, -beta1 < sans suffixe, beta2 < beta10, « v » et « V » sans effet (%d cas)" % table.size())
+	var pv := Updater.parse_version("v1.4.0-beta1")
+	_check(bool(pv["ok"]) and pv["nums"] == [1, 4, 0] and str(pv["pre"]) == "beta1", "numéro « v1.4.0-beta1 » : 1, 4, 0 et suffixe beta1")
+	pv = Updater.parse_version("V2")
+	_check(bool(pv["ok"]) and pv["nums"] == [2] and str(pv["pre"]) == "", "numéro « V2 » : un seul nombre")
+	pv = Updater.parse_version("1.2.3+meta")
+	_check(bool(pv["ok"]) and pv["nums"] == [1, 2, 3] and str(pv["pre"]) == "", "les métadonnées après « + » sont ignorées")
+	_check(not bool(Updater.parse_version("nightly")["ok"]) and not bool(Updater.parse_version("")["ok"]) and not bool(Updater.parse_version("v")["ok"]), "un texte sans numéro n'est pas une version")
+	_check(Updater.current_version() == str(ProjectSettings.get_setting("application/config/version", "")) and bool(Updater.parse_version(Updater.current_version())["ok"]),
+			"le numéro du jeu (%s) est lisible" % Updater.current_version())
+
+
+## Réponse de l'API de GitHub fabriquée (même forme que la vraie : voir api.github.com/repos/neomars/Stryge/releases/latest).
+func _lot11_fake_release(tag: String, over: Dictionary = {}) -> Dictionary:
+	var v := tag.substr(1) if (tag.begins_with("v") or tag.begins_with("V")) else tag
+	var base := "https://github.com/neomars/Stryge/releases/download/%s/" % tag
+	var rel := {"tag_name": tag, "name": "Version %s" % v, "draft": false, "prerelease": false, "published_at": "2026-12-03T10:26:56Z",
+			"html_url": "https://github.com/neomars/Stryge/releases/tag/%s" % tag,
+			"assets": [
+				{"name": "LICENSE", "size": 1073, "browser_download_url": base + "LICENSE", "digest": "sha256:" + "a".repeat(64)},
+				{"name": "SHA256SUMS.txt", "size": 286, "browser_download_url": base + "SHA256SUMS.txt"},
+				{"name": "Stryge-%s-macos-universal.dmg" % v, "size": 78206049, "browser_download_url": base + "Stryge-%s-macos-universal.dmg" % v, "digest": "sha256:" + "B".repeat(64)},
+				{"name": "Stryge-%s-windows-x86_64.exe" % v, "size": 125347480, "browser_download_url": base + "Stryge-%s-windows-x86_64.exe" % v, "digest": "sha256:" + "c".repeat(64)},
+				{"name": "stryge_%s_amd64.deb" % v, "size": 32465044, "browser_download_url": base + "stryge_%s_amd64.deb" % v},
+			]}
+	for k in over:
+		rel[k] = over[k]
+	return rel
+
+
+func _lot11_release() -> void:
+	var info := Updater.parse_release(_lot11_fake_release("v1.3.0"))
+	_check(bool(info["ok"]) and str(info["tag"]) == "v1.3.0" and str(info["version"]) == "1.3.0" and str(info["title"]) == "Version 1.3.0" and str(info["date"]) == "2026-12-03"
+			and (info["assets"] as Array).size() == 5 and str(info["page"]) == "https://github.com/neomars/Stryge/releases/tag/v1.3.0",
+			"Release lue : étiquette, numéro, titre, date, page et cinq fichiers")
+	_check(str(Updater.parse_release(_lot11_fake_release("V2"))["version"]) == "2", "étiquette « V2 » : numéro 2")
+	_check(bool(Updater.parse_release(_lot11_fake_release("v1.3.0", {"draft": true}))["skip"]) and bool(Updater.parse_release(_lot11_fake_release("v1.3.0", {"prerelease": true}))["skip"]),
+			"un brouillon ou une préversion n'est jamais proposé")
+	var nonum := Updater.parse_release(_lot11_fake_release("nightly"))
+	_check(not bool(nonum["ok"]) and not bool(nonum["skip"]), "une étiquette sans numéro est refusée")
+	_check(str(Updater.parse_release(_lot11_fake_release("v1.3.0", {"html_url": "https://evil.example/x"}))["page"]) == Updater.PAGE_URL, "une page hors du dépôt est remplacée par la page des versions")
+	var assets: Array = info["assets"]
+	var want := {"windows": "Stryge-1.3.0-windows-x86_64.exe", "linux": "stryge_1.3.0_amd64.deb", "macos": "Stryge-1.3.0-macos-universal.dmg"}
+	for pl in want:
+		_check(str(Updater.pick_asset(assets, pl, "1.3.0").get("name", "")) == str(want[pl]), "[%s] le fichier choisi est %s" % [pl, want[pl]])
+	_check(Updater.pick_asset(assets, "web", "1.3.0").is_empty() and Updater.pick_asset(assets, "", "1.3.0").is_empty(), "aucun fichier pour une plateforme inconnue")
+	var foreign := _lot11_fake_release("v1.3.0")
+	for a in foreign["assets"]:
+		a["browser_download_url"] = str(a["browser_download_url"]).replace("https://github.com/neomars/Stryge/", "https://evil.example/")
+	_check(Updater.pick_asset(Updater.parse_release(foreign)["assets"], "windows", "1.3.0").is_empty(), "un fichier hors des Releases du dépôt n'est jamais choisi")
+	_check(Updater.valid_url("https://github.com/neomars/Stryge/releases/download/v1/x.exe") and not Updater.valid_url("http://github.com/neomars/Stryge/releases/download/v1/x.exe")
+			and not Updater.valid_url("https://github.com/autre/Stryge/releases/download/v1/x.exe"), "seules les adresses de fichiers de ce dépôt, en HTTPS, sont acceptées")
+
+
+func _lot11_files() -> void:
+	var hexa := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"          # SHA-256 de « abc »
+	_check(Updater.is_hex64(hexa) and not Updater.is_hex64(hexa.to_upper()) and not Updater.is_hex64(hexa.substr(1)) and not Updater.is_hex64("g".repeat(64)), "empreinte : 64 chiffres hexadécimaux minuscules")
+	_check(Updater.digest_of({"digest": "sha256:" + hexa.to_upper()}) == hexa and Updater.digest_of({"digest": hexa}) == hexa, "l'empreinte de l'API est lue (préfixe sha256:, majuscules ou minuscules)")
+	_check(Updater.digest_of({}) == "" and Updater.digest_of({"digest": "md5:abcd"}) == "" and Updater.digest_of({"digest": null}) == "", "sans empreinte lisible, chaîne vide")
+	var sums := hexa + "  Stryge-1.3.0-windows-x86_64.exe\r\n" + hexa.to_upper() + " *stryge_1.3.0_amd64.deb\n\nn'importe quoi\n" + "0".repeat(10) + "  court.txt\n"
+	var parsed := Updater.parse_sums(sums)
+	_check(parsed.size() == 2 and str(parsed.get("Stryge-1.3.0-windows-x86_64.exe", "")) == hexa and str(parsed.get("stryge_1.3.0_amd64.deb", "")) == hexa,
+			"SHA256SUMS.txt : deux entrées (fin de ligne Windows, marque *, majuscules) et les lignes mal formées ignorées")
+	var path := "user://pnc_test_update_abc.bin"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("abc")
+	f.close()
+	var g := ProjectSettings.globalize_path(path)
+	_check(Updater.verify_file(g, hexa) and Updater.verify_file(g, hexa.to_upper()), "un fichier dont le SHA-256 est le bon est accepté")
+	_check(not Updater.verify_file(g, "0".repeat(64)) and not Updater.verify_file(g, "pas une empreinte") and not Updater.verify_file(g + ".absent", hexa), "mauvaise empreinte, empreinte illisible ou fichier absent : refusé")
+	DirAccess.remove_absolute(g)
+	# remplacement du fichier du jeu (Windows) : l'ancien devient .old, le nouveau prend sa place ; au moindre échec l'ancien revient
+	var exe := ProjectSettings.globalize_path("user://pnc_test_update_game.exe")
+	var neu := ProjectSettings.globalize_path("user://pnc_test_update_new.part")
+	for fn in [exe, exe + ".old", neu]:
+		DirAccess.remove_absolute(fn)
+	var w := FileAccess.open(exe, FileAccess.WRITE)
+	w.store_string("ancien")
+	w.close()
+	w = FileAccess.open(neu, FileAccess.WRITE)
+	w.store_string("nouveau")
+	w.close()
+	_check(Updater.swap_files(exe, neu) == OK, "remplacement du fichier du jeu : réussi")
+	_check(FileAccess.get_file_as_string(exe) == "nouveau" and FileAccess.get_file_as_string(exe + ".old") == "ancien" and not FileAccess.file_exists(neu),
+			"le nouveau fichier porte le nom du jeu, l'ancien est gardé en .old")
+	var w2 := FileAccess.open(neu, FileAccess.WRITE)
+	w2.store_string("encore plus récent")
+	w2.close()
+	_check(Updater.swap_files(exe, neu) == OK and FileAccess.get_file_as_string(exe) == "encore plus récent" and FileAccess.get_file_as_string(exe + ".old") == "nouveau",
+			"un .old laissé par une mise à jour précédente est remplacé")
+	_check(Updater.swap_files(exe, neu + ".absent") != OK and FileAccess.get_file_as_string(exe) == "encore plus récent",
+			"nouveau fichier introuvable : échec, et le fichier du jeu est remis tel quel")
+	for fn in [exe, exe + ".old", neu]:
+		DirAccess.remove_absolute(fn)
+
+
+func _lot11_updater() -> void:
+	Lang.use("fr")
+	var u = Updater.new()
+	u.current = "1.2.0"
+	u.plat = "windows"
+	_check(u.state == Updater.IDLE and u.plat == "windows" and u.latest.is_empty(), "l'Updater neuf n'a rien fait")
+	u.apply_release(_lot11_fake_release("v1.3.0"))
+	_check(u.state == Updater.AVAILABLE and str(u.latest["version"]) == "1.3.0" and str(u.asset.get("name", "")) == "Stryge-1.3.0-windows-x86_64.exe",
+			"version 1.3.0 publiée, 1.2.0 installée : mise à jour proposée avec le fichier Windows")
+	u.apply_release(_lot11_fake_release("v1.2.0"))
+	_check(u.state == Updater.UP_TO_DATE, "même version : le jeu est à jour")
+	u.apply_release(_lot11_fake_release("v1.1.0"))
+	_check(u.state == Updater.UP_TO_DATE, "Release plus ancienne : le jeu est à jour (jamais de retour en arrière)")
+	u.apply_release(_lot11_fake_release("V2"))
+	_check(u.state == Updater.AVAILABLE and str(u.latest["version"]) == "2", "étiquette V2 : proposée")
+	u.apply_release(_lot11_fake_release("v1.3.0", {"prerelease": true}))
+	_check(u.state == Updater.UP_TO_DATE and u.latest.is_empty(), "une préversion n'est pas proposée")
+	u.apply_release(_lot11_fake_release("nightly"))
+	_check(u.state == Updater.FAILED and str(u.error) == "La réponse de GitHub est illisible." and u.stage == "check", "étiquette illisible : échec expliqué")
+	u.current = "1.4.0-beta1"
+	u.apply_release(_lot11_fake_release("v1.4.0"))
+	_check(u.state == Updater.AVAILABLE, "la version finale est proposée à qui a la préversion")
+	u.current = "1.2.0"
+	# réponses de l'API
+	u.handle_check(200, JSON.stringify(_lot11_fake_release("v1.3.0")))
+	_check(u.state == Updater.AVAILABLE, "réponse 200 : lue")
+	u.handle_check(404, "")
+	_check(u.state == Updater.FAILED and str(u.error) == "Aucune version n'est publiée pour l'instant.", "réponse 404 : aucune version publiée")
+	u.handle_check(403, "")
+	_check(u.state == Updater.FAILED and str(u.error).begins_with("Limite de requêtes"), "réponse 403 : limite de requêtes de GitHub")
+	u.handle_check(500, "")
+	_check(u.state == Updater.FAILED and str(u.error).contains("500"), "réponse 500 : le code est dans le message")
+	u.handle_check(200, "pas du json")
+	_check(u.state == Updater.FAILED and str(u.error) == "La réponse de GitHub est illisible.", "réponse qui n'est pas du JSON : échec expliqué")
+	u.handle_check(200, "[1, 2]")
+	_check(u.state == Updater.FAILED, "réponse JSON qui n'est pas une Release : échec expliqué")
+	# au lancement, un échec réseau ne s'affiche pas ; à la demande, si
+	u.state = Updater.CHECKING
+	u.silent = true
+	u._fail("hors ligne", true)
+	_check(u.state == Updater.IDLE and str(u.error) == "hors ligne", "au lancement, hors ligne : on retombe sur « rien fait »")
+	u.state = Updater.CHECKING
+	u.silent = false
+	u._fail("hors ligne", true)
+	_check(u.state == Updater.FAILED, "à la demande, hors ligne : l'échec est montré")
+	# dans l'éditeur et les essais : jamais de réseau ni de téléchargement
+	u.apply_release(_lot11_fake_release("v1.3.0"))
+	u.download()
+	_check(u.state == Updater.FAILED and u._http == null and not u.can_install(), "hors jeu exporté : aucun téléchargement n'est lancé")
+	u.state = Updater.READY
+	u.dev_install = true
+	_check(u.can_install(), "(les essais peuvent montrer l'écran comme dans un jeu exporté)")
+	u.dev_install = false
+	_check(not Updater.network_allowed(_new_profile("user://pnc_test_update_profile.json"), {}) and not Updater.network_allowed(null, {}), "les essais ne contactent jamais GitHub")
+	Updater.startup(_new_profile("user://pnc_test_update_profile.json"), {})
+	_check(Updater.inst == null, "le lancement ne crée rien quand le réseau n'est pas permis")
+	# textes de l'Updater dans chaque langue
+	var seen := {}
+	for c in ["fr", "en", "es", "ru", "de"]:
+		Lang.use(c)
+		u.handle_check(403, "")
+		seen[c] = str(u.error)
+	_check(seen["fr"] != seen["en"] and seen["en"] != seen["es"] and seen["es"] != seen["ru"] and seen["ru"] != seen["de"] and str(seen["en"]) != "", "les messages de l'Updater sont traduits : %s" % [seen])
+	Lang.use("fr")
+	u.free()
+	# réglage « vérifier au lancement » : vrai par défaut, enregistré dans le profil
+	var prof = _new_profile("user://pnc_test_update_profile.json")
+	_check(bool(prof.settings.get("update_check", true)), "vérification au lancement : activée par défaut")
+	prof.settings["update_check"] = false
+	_check(prof.save(), "le profil s'enregistre sans vérification au lancement")
+	var back = _new_profile("user://pnc_test_update_profile.json")
+	back.load_file()
+	_check(not bool(back.settings.get("update_check", true)), "le réglage « pas de vérification » est relu")
+	for ext in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pnc_test_update_profile.json" + ext))

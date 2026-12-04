@@ -12,6 +12,7 @@ extends RefCounted
 ## Bus : Sfx (armes), Radio (voix + fond), Ambience (moteurs) -> Master (limiteur). Quand la radio parle,
 ## les moteurs et les armes baissent un peu (ducking) pour garder les voix intelligibles.
 
+const Lang := preload("res://scripts/core/lang.gd")
 const RadioComms := preload("res://scripts/core/radio.gd")
 
 const SFX_DIR := "res://audio/sfx/"
@@ -341,7 +342,7 @@ func toggle_voices() -> void:
 
 
 func status() -> String:
-	return "SON %s · VOIX %s" % ["COUPÉ" if muted else "ACTIF", "COUPÉES" if voices_muted else "ACTIVES"]
+	return Lang.t("SON %s · VOIX %s") % [Lang.t("COUPÉ") if muted else Lang.t("ACTIF"), Lang.t("COUPÉES") if voices_muted else Lang.t("ACTIVES")]
 
 
 func clock() -> float:

@@ -1,0 +1,16 @@
+{
+ "_commentaire": "Clés texte de chaque fichier de données : Lang.data(nom, arbre) traduit les valeurs texte de ces clés (le texte français est la clé de la traduction, voir scripts/core/lang.gd). « mission » vaut pour les cinq fichiers data/mission_0N.json. Les identifiants, nombres et clés non citées ne sont jamais touchés. tools/i18n/extract.py et check.py lisent le même fichier.",
+ "campaign": ["name", "tag", "text", "features"],
+ "cosmetics": ["name"],
+ "difficulty": ["name", "short", "text"],
+ "medals": ["name", "text"],
+ "mission": ["title", "briefing", "text"],
+ "mutators": ["name", "short", "text"],
+ "progression": ["name", "short"],
+ "radio_script": ["label", "text", "values"],
+ "sensitive": ["name", "short"],
+ "supports": ["name", "short", "text"],
+ "upgrades": ["name", "text", "desc"],
+ "weapons": ["label", "name"],
+ "zombies": ["name", "short"]
+}

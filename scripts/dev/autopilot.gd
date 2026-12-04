@@ -1,8 +1,12 @@
 extends RefCounted
 ## Pilote automatique de développement : déroule un scénario et enregistre des captures d'écran.
 ## Lancement : godot --path . -- --autopilot=demo --out=/tmp/pnc_shots
+## Sans écran (compilation GitHub) : --noshots remplace chaque capture par le contrôle de taille du panneau ouvert (« DÉBORDE » s'il dépasse la fenêtre, « TROP RÉDUIT » s'il faut le réduire de plus d'un quart) ;
+## --lang=xx joue le scénario dans une langue (fr, en, es, ru, de). Scénario « update » : écran de mise à jour dans chaque état, sans réseau.
 
 const Daily := preload("res://scripts/meta/daily.gd")
+const Lang := preload("res://scripts/core/lang.gd")
+const Updater := preload("res://scripts/meta/updater.gd")
 
 var game
 var ctx
@@ -25,6 +29,10 @@ func setup(p_game, args: Dictionary) -> void:
 
 
 func _shot(name: String) -> void:
+	if _args.has("noshots"):
+		# sans rendu (contrôle de la compilation GitHub, dans chaque langue) : pas de capture, mais on vérifie que le panneau tient dans la fenêtre
+		_print_panel_fit(name)
+		return
 	var path := "%s/%s.png" % [out_dir, name]
 	game.capture(path)
 	print("[autopilot] capture %s (t=%.1f)" % [path, _t])
@@ -77,6 +85,8 @@ func update(dt: float) -> void:
 			_sensors()
 		"modes":
 			_modes_scn()
+		"update":
+			_update_scn()
 		"daily":
 			_daily_scn()
 		"endless":
@@ -936,8 +946,10 @@ func _blast() -> void:
 # ---------------------------------------------------------------- scénario « screens »
 # Écrans de briefing, d'aide, de pause, de fin, polarité noir chaud.
 
-## Écrit la taille du panneau de l'écran ouvert et celle de la fenêtre : un panneau plus haut que la fenêtre déborde
-## (boutons coupés en bas), ce que les captures ne montrent qu'à l'œil.
+## Écrit la taille du panneau de l'écran ouvert. Un panneau plus haut que la fenêtre déborde (boutons coupés en bas) : le jeu le réduit alors
+## (Screens._fit_panel), ce que les captures ne montrent qu'à l'œil. Sans fenêtre réelle (compilation GitHub), la fenêtre fait 1280 x 1280 :
+## on compare donc à la hauteur prévue du jeu (720 px), la plus petite que le jeu ait à remplir. « DÉBORDE » : le panneau est réduit ;
+## « TROP RÉDUIT » : il l'est de plus d'un quart, le texte (allemand, russe) est trop long pour cet écran.
 func _print_panel_fit(label: String) -> void:
 	var cur: Control = game.screens.current
 	if cur == null or cur.get_child_count() == 0:
@@ -948,9 +960,15 @@ func _print_panel_fit(label: String) -> void:
 		return
 	var pc: Control = cc.get_child(0)
 	var vp: Vector2 = game.get_viewport().get_visible_rect().size
-	var h: float = pc.size.y * pc.scale.y
-	print("[autopilot] panneau « %s » : %d x %d px (échelle %.2f, soit %d px de haut) dans une fenêtre de %d x %d%s" % [label,
-			pc.size.x, pc.size.y, pc.scale.y, h, vp.x, vp.y, "  -> DÉBORDE de %d px" % int(h - vp.y) if h > vp.y else ""])
+	var ref_h: float = minf(vp.y, float(ProjectSettings.get_setting("display/window/size/viewport_height", 720)))
+	var need: float = minf(1.0, (ref_h - 4.0) / maxf(pc.size.y, 1.0))
+	var verdict := ""
+	if need < 0.999:
+		verdict = "  -> DÉBORDE de %d px (réduit à %d %%)" % [int(pc.size.y - ref_h + 4.0), int(round(need * 100.0))]
+		if need < 0.75:
+			verdict += "  -> TROP RÉDUIT"
+	print("[autopilot] panneau « %s » : %d x %d px, fenêtre de référence %d px de haut, échelle appliquée %.2f%s" % [label,
+			pc.size.x, pc.size.y, ref_h, pc.scale.y, verdict])
 	print("[autopilot]   position %s, minimum %s, rectangle global %s" % [pc.position, pc.get_combined_minimum_size(), pc.get_global_rect()])
 
 
@@ -1241,7 +1259,7 @@ func _debrief() -> void:
 			step = 9
 		9:
 			if game.state == "playing":
-				d._end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+				d._end("won", Lang.t("L'aube se lève : l'évacuation du secteur est terminée."), "end_dawn")
 				game._finish()
 			wait = 1.2
 			step = 10
@@ -1388,7 +1406,7 @@ func _progress() -> void:
 			if _debrief_advance(130.0):
 				step = 10
 		10:
-			d._end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+			d._end("won", Lang.t("L'aube se lève : l'évacuation du secteur est terminée."), "end_dawn")
 			game._finish()
 			wait = 1.0
 			step = 11
@@ -1464,7 +1482,7 @@ func _camp_scn() -> void:
 			if _debrief_advance(130.0):
 				step = 8
 		8:
-			d._end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+			d._end("won", Lang.t("L'aube se lève : l'évacuation du secteur est terminée."), "end_dawn")
 			game._finish()
 			wait = 1.0
 			step = 9
@@ -1630,6 +1648,143 @@ func _modes_scn() -> void:
 			game.get_tree().quit()
 
 
+## Écran « Mise à jour » dans chacun de ses états, sans réseau : la Release est fabriquée et l'avancement du téléchargement simulé.
+## Chaque attente non satisfaite est signalée par « ÉCHEC » (la compilation GitHub y est sensible) et le code de sortie vaut 1.
+var _up_fails := 0
+
+
+func _up_expect(cond: bool, msg: String) -> void:
+	if cond:
+		print("[autopilot]   ok  %s" % msg)
+	else:
+		_up_fails += 1
+		print("[autopilot] ÉCHEC : %s" % msg)
+
+
+func _up_release(tag: String) -> Dictionary:
+	var v := tag.substr(1)
+	var base := "https://github.com/neomars/Stryge/releases/download/%s/" % tag
+	var assets: Array = []
+	for nm in ["Stryge-%s-windows-x86_64.exe" % v, "stryge_%s_amd64.deb" % v, "Stryge-%s-macos-universal.dmg" % v]:
+		assets.append({"name": nm, "size": 125347480, "browser_download_url": base + nm, "digest": "sha256:" + "c".repeat(64)})
+	return {"tag_name": tag, "name": "Version %s" % v, "draft": false, "prerelease": false, "published_at": "2026-12-03T10:26:56Z",
+			"html_url": "https://github.com/neomars/Stryge/releases/tag/%s" % tag, "assets": assets}
+
+
+func _update_scn() -> void:
+	var u = Updater.inst
+	match step:
+		0:
+			_demo_profile()
+			game.screens.show_briefing()
+			wait = 0.8
+			step = 1
+		1:
+			_print_panel_fit("up0_briefing")
+			_shot("up0_briefing")
+			_up_expect(game.screens._update_btn != null and str(game.screens._update_btn.text).contains(Updater.current_version()), "le briefing porte le bouton de version (%s)" % [game.screens._update_btn.text if game.screens._update_btn != null else "absent"])
+			game.screens.handle_key(_fake_key(KEY_G))
+			wait = 0.5
+			step = 2
+		2:
+			_up_expect(game.screens.mode == "update", "la touche G ouvre l'écran de mise à jour")
+			u = Updater.inst
+			_up_expect(u != null and is_instance_valid(u), "l'Updater est posé sous la racine")
+			if u == null:
+				game.get_tree().quit(1)
+				return
+			_print_panel_fit("up1_repos")
+			_shot("up1_repos")
+			u.current = "1.2.0"
+			u.plat = "windows"
+			u.dev_install = true
+			u.apply_release(_up_release("v1.3.0"))
+			wait = 0.4
+			step = 3
+		3:
+			_up_expect(str(u.state) == Updater.AVAILABLE, "version 1.3.0 proposée")
+			_print_panel_fit("up2_disponible")
+			_shot("up2_disponible")
+			u.asset = {"name": "Stryge-1.3.0-windows-x86_64.exe", "url": "x", "size": 125347480}
+			u.total = 125347480
+			u.got = 52000000
+			u.progress = 0.41
+			u._set_state(Updater.DOWNLOADING)
+			wait = 0.4
+			step = 4
+		4:
+			_print_panel_fit("up3_telechargement")
+			_shot("up3_telechargement")
+			_up_expect(game.screens._update_view._bar != null, "pendant le téléchargement, la barre de progression est affichée")
+			u.got = 90000000
+			u.progress = 0.72
+			u.changed.emit()
+			wait = 0.4
+			step = 5
+		5:
+			_up_expect(absf(game.screens._update_view._bar.value - 0.72) < 0.001, "la barre avance sans reconstruire l'écran")
+			u._set_state(Updater.VERIFYING)
+			wait = 0.4
+			step = 6
+		6:
+			_shot("up4_verification")
+			u.saved_path = "/tmp/x"
+			u._set_state(Updater.READY)
+			wait = 0.4
+			step = 7
+		7:
+			_print_panel_fit("up5_pret_windows")
+			_shot("up5_pret_windows")
+			u.plat = "linux"
+			u.changed.emit()
+			wait = 0.4
+			step = 8
+		8:
+			_print_panel_fit("up6_pret_linux")
+			_shot("up6_pret_linux")
+			u.plat = "macos"
+			u.changed.emit()
+			wait = 0.4
+			step = 9
+		9:
+			_print_panel_fit("up7_pret_macos")
+			_shot("up7_pret_macos")
+			u.handle_check(403, "")
+			wait = 0.4
+			step = 10
+		10:
+			_up_expect(str(u.state) == Updater.FAILED, "une réponse 403 de GitHub donne un échec")
+			_print_panel_fit("up8_echec")
+			_shot("up8_echec")
+			u.apply_release(_up_release("v1.2.0"))
+			wait = 0.4
+			step = 11
+		11:
+			_up_expect(str(u.state) == Updater.UP_TO_DATE, "même version : à jour")
+			_shot("up9_a_jour")
+			u._set_state(Updater.CHECKING)
+			wait = 0.4
+			step = 12
+		12:
+			_shot("up10_recherche")
+			u.note = Lang.t("Mise à jour installée : le jeu redémarre.")
+			u._set_state(Updater.DONE)
+			wait = 0.4
+			step = 13
+		13:
+			_shot("up11_installe")
+			u.apply_release(_up_release("v1.3.0"))
+			game.screens.handle_key(_fake_key(KEY_ESCAPE))
+			wait = 0.8
+			step = 14
+		14:
+			_up_expect(game.screens.mode == "briefing", "Échap referme l'écran de mise à jour : retour au briefing")
+			_up_expect(game.screens._update_btn != null and str(game.screens._update_btn.text).contains("1.3.0"), "le briefing annonce la version 1.3.0 (%s)" % [game.screens._update_btn.text if game.screens._update_btn != null else "absent"])
+			_print_panel_fit("up12_briefing_maj")
+			_shot("up12_briefing_maj")
+			game.get_tree().quit(1 if _up_fails > 0 else 0)
+
+
 func _fake_key(code: int) -> InputEventKey:
 	var ev := InputEventKey.new()
 	ev.keycode = code
@@ -1665,7 +1820,7 @@ func _daily_scn() -> void:
 				step = 4
 		4:
 			_shot("dl2_jeu")
-			d._end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+			d._end("won", Lang.t("L'aube se lève : l'évacuation du secteur est terminée."), "end_dawn")
 			game._finish()
 			wait = 1.0
 			step = 5

@@ -11,6 +11,7 @@ const ST_RUINS := 2
 
 ## Plafond du coefficient de hauteur des points de vie d'un immeuble (100 PV jusqu'à 22 m, puis proportionnel à la hauteur).
 const HP_TALL_MAX := 2.0
+const Lang := preload("res://scripts/core/lang.gd")
 const Sensitive := preload("res://scripts/sim/sensitive.gd")
 var ctx
 var city
@@ -515,7 +516,7 @@ func _load_sites() -> void:
 			continue
 		var kind := str(s.get("kind", ""))
 		var kd: Dictionary = kinds.get(kind, {})
-		var label := str(kd.get("short", "LIEU STRATÉGIQUE"))
+		var label := str(kd.get("short", Lang.t("LIEU STRATÉGIQUE")))
 		var nm := str(s.get("name", label))
 		occ[b] = maxi(occ[b], int(kd.get("occ_min", 0)))
 		occ_max[b] = maxi(occ_max[b], occ[b])

@@ -3,6 +3,8 @@ extends RefCounted
 ## et application d'un niveau de difficulté. Fonctions statiques : l'état vit dans le profil (settings, missions),
 ## les données dans Defs (secteurs, niveaux).
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const MISSION_DIR := "res://data/"
 const RUNNER_MAX := 0.7
 
@@ -87,7 +89,7 @@ static func start_level(defs, prof) -> String:
 static func load_mission(defs, id: String) -> Dictionary:
 	var sc: Dictionary = defs.sector(id)
 	var path: String = MISSION_DIR + str(sc["file"]) if not sc.is_empty() else MISSION_DIR + id + ".json"
-	return load_file(path)
+	return Lang.data("mission", load_file(path))
 
 
 static func load_file(path: String) -> Dictionary:

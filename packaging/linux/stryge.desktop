@@ -1,11 +1,23 @@
 [Desktop Entry]
 Type=Application
 Name=Stryge
-GenericName=Canonnière de nuit
-Comment=Canonnière de nuit au-dessus de Paris : protégez les civils des infectés
+GenericName=Night gunship
+GenericName[fr]=Canonnière de nuit
+GenericName[es]=Cañonera nocturna
+GenericName[ru]=Ночной самолёт огневой поддержки
+GenericName[de]=Nacht-Gunship
+Comment=Night gunship over Paris: protect the civilians from the infected
+Comment[fr]=Canonnière de nuit au-dessus de Paris : protégez les civils des infectés
+Comment[es]=Cañonera nocturna sobre París: proteja a los civiles de los infectados
+Comment[ru]=Ночной самолёт огневой поддержки над Парижем: защитите гражданских от заражённых
+Comment[de]=Nacht-Gunship über Paris: Beschützen Sie die Zivilisten vor den Infizierten
 Exec=/usr/games/stryge
 Icon=stryge
 Terminal=false
 Categories=Game;ActionGame;
-Keywords=jeu;canonnière;zombies;Paris;thermique;
+Keywords=game;gunship;zombies;Paris;thermal;
+Keywords[fr]=jeu;canonnière;zombies;Paris;thermique;
+Keywords[es]=juego;cañonera;zombis;París;térmico;
+Keywords[ru]=игра;канонерка;зомби;Париж;тепловизор;
+Keywords[de]=Spiel;Gunship;Zombies;Paris;Wärmebild;
 StartupWMClass=Stryge

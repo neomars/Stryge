@@ -4,6 +4,8 @@ extends RefCounted
 ## effet « mod.sup_<id> » = niveau 1 à 3). Le nombre d'appels par mission et le délai entre deux appels dépendent du niveau.
 ## Il n'y a pas de fusée éclairante : en imagerie thermique elle n'apporterait rien, elle est remplacée par le largage.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 var ctx
 var defs: Array = []              # définitions de data/supports.json, dans l'ordre des touches
 var charges := {}                 # id -> appels restants
@@ -129,15 +131,15 @@ func active_left(id: String) -> float:
 func request(id: String, at: Vector2) -> String:
 	last_refused = ""
 	if not _by_id.has(id):
-		return _refuse("appui inconnu")
+		return _refuse(Lang.t("appui inconnu"))
 	if ctx.director != null and ctx.director.state != "running":
-		return _refuse("mission terminée")
+		return _refuse(Lang.t("mission terminée"))
 	if level(id) <= 0:
-		return _refuse("%s : non acheté (atelier)" % str(_by_id[id]["short"]))
+		return _refuse(Lang.t("%s : non acheté (atelier)") % str(_by_id[id]["short"]))
 	if int(charges[id]) <= 0:
-		return _refuse("%s : plus d'appel disponible" % str(_by_id[id]["short"]))
+		return _refuse(Lang.t("%s : plus d'appel disponible") % str(_by_id[id]["short"]))
 	if float(cool[id]) > 0.0:
-		return _refuse("%s : en recharge (%d s)" % [str(_by_id[id]["short"]), int(ceil(float(cool[id])))])
+		return _refuse(Lang.t("%s : en recharge (%d s)") % [str(_by_id[id]["short"]), int(ceil(float(cool[id])))])
 	var p := params(id)
 	match id:
 		"barrage":
@@ -155,7 +157,7 @@ func request(id: String, at: Vector2) -> String:
 			drone_left = float(p.get("duration_s", 25.0))
 		"decoy":
 			if not ctx.crowd.place_decoy(at, float(p.get("radius_m", 260.0)), float(p.get("duration_s", 15.0))):
-				return _refuse("LEURRE : aucune rue à proximité")
+				return _refuse(Lang.t("LEURRE : aucune rue à proximité"))
 			_pulse = 0.0
 		"drop":
 			drop_left = float(p.get("delay_s", 4.0))
@@ -165,7 +167,7 @@ func request(id: String, at: Vector2) -> String:
 	calls += 1
 	if ctx.score != null:
 		ctx.score.on_support(id)
-	ctx.say("sup_" + id, ctx.director.where_params(at), "Nocturne 2-1 : %s demandé." % str(_by_id[id]["name"]).to_lower(), "info")
+	ctx.say("sup_" + id, ctx.director.where_params(at), Lang.t("Nocturne 2-1 : %s demandé.") % Lang.lower(str(_by_id[id]["name"])), "info")
 	return ""
 
 
@@ -210,7 +212,7 @@ func _deliver_drop() -> void:
 	for i in ctx.weapons.size():
 		var cap := float(ctx.weapons[i].get("ammo", 0))
 		ctx.arms.ammo[i] = minf(float(ctx.arms.ammo[i]) + cap * drop_refill, cap)
-	ctx.say("sup_drop_done", {}, "Nocturne 2-1 : munitions reçues.", "good")
+	ctx.say("sup_drop_done", {}, Lang.t("Nocturne 2-1 : munitions reçues."), "good")
 
 
 ## Infectés vus par le drone : [{pos, target (Vector2 ou Vector2.INF)}] dans le cercle de reconnaissance.

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Directeur de mission : vagues, compteurs, messages radio, conditions de victoire et de défaite.
 
+const Lang := preload("res://scripts/core/lang.gd")
 const Priority := preload("res://scripts/sim/priority.gd")
 
 var ctx
@@ -125,11 +126,11 @@ func start() -> void:
 		ctx.crowd.fill_ambient(int(amb0 * 0.75))             # les rues sont déjà peuplées de civils qui courent à l'instant zéro
 	_breach(int(ctx.mission.get("start_infested_buildings", 1)), 300.0, int(ctx.mission.get("start_max_occ", START_BREACH_MAX_OCC)))
 	if ctx.has_mutator("radio_down"):
-		ctx.say("radio_fail", {}, "Nocturne 2-1 : panne de liaison avec la station, nous continuons sans elle.", "alert")
+		ctx.say("radio_fail", {}, Lang.t("Nocturne 2-1 : panne de liaison avec la station, nous continuons sans elle."), "alert")
 	elif endless:
-		ctx.say("start_endless", {}, "Base à Nocturne 2-1 : nuit blanche. Les infectés arriveront sans fin, tenez le plus longtemps possible.", "base")
+		ctx.say("start_endless", {}, Lang.t("Base à Nocturne 2-1 : nuit blanche. Les infectés arriveront sans fin, tenez le plus longtemps possible."), "base")
 	else:
-		ctx.say("start", {}, "Base à Nocturne 2-1 : vous êtes sur zone. Des civils sont retranchés dans les immeubles, aucune troupe au sol. Appui feu autorisé.", "base")
+		ctx.say("start", {}, Lang.t("Base à Nocturne 2-1 : vous êtes sur zone. Des civils sont retranchés dans les immeubles, aucune troupe au sol. Appui feu autorisé."), "base")
 
 
 func step(dt: float) -> void:
@@ -151,15 +152,15 @@ func step(dt: float) -> void:
 		ctx.objectives.step(dt)
 	_advise(dt)
 	if lost > max_lost:
-		_end("lost", "Trop de civils perdus : le secteur est tombé.", "end_lost")
+		_end("lost", Lang.t("Trop de civils perdus : le secteur est tombé."), "end_lost")
 	elif t >= duration:
 		if boss_state == "active":
-			_end("lost", "Le foyer d'infection n'a pas été rasé : l'aube se lève sur un secteur contaminé.", "end_boss")
+			_end("lost", Lang.t("Le foyer d'infection n'a pas été rasé : l'aube se lève sur un secteur contaminé."), "end_boss")
 		else:
-			_end("won", "L'aube se lève : l'évacuation du secteur est terminée.", "end_dawn")
+			_end("won", Lang.t("L'aube se lève : l'évacuation du secteur est terminée."), "end_dawn")
 	elif not endless and _wi >= waves.size() and t > 30.0 and boss_state != "pending" and boss_state != "active" \
 			and ctx.crowd.n_zombies == 0 and ctx.crowd.n_eaten == 0 and ctx.buildings.zombies_inside() == 0:
-		_end("won", "Secteur sécurisé : plus aucun infecté détecté.", "end_clear")
+		_end("won", Lang.t("Secteur sécurisé : plus aucun infecté détecté."), "end_clear")
 
 
 func _end(result: String, reason: String, event: String) -> void:
@@ -179,7 +180,7 @@ func time_left() -> float:
 ## Nuit blanche : le joueur met fin à la patrouille (relève de l'équipage). Le score est conservé.
 func end_patrol() -> void:
 	if state == "running":
-		_end("won", "Relève de l'équipage : fin de la patrouille.", "end_patrol")
+		_end("won", Lang.t("Relève de l'équipage : fin de la patrouille."), "end_patrol")
 
 
 # ---------------------------------------------------------------- vagues
@@ -205,7 +206,7 @@ func _fire_wave(w: Dictionary) -> void:
 	if got > 0:
 		var sp: Vector2 = ctx.crowd.last_spawn
 		ctx.say("new_group", _where(sp, {"n": got}),
-				"Base : nouveau groupe d'infectés (%d environ), %s." % [got, where_fr(sp)], "alert")
+				Lang.t("Base : nouveau groupe d'infectés (%d environ), %s.") % [got, where_fr(sp)], "alert")
 
 
 ## Infecté spécial (colosse, hurleur, alpha) sur une rue entre r_min et r_max du centre d'orbite ; l'alpha arrive avec sa meute.
@@ -213,14 +214,14 @@ func _special(zt_id: String, count: int, r_min: float, r_max: float) -> void:
 	var zt: int = ctx.crowd.ZT_IDS.find(zt_id)
 	if zt <= 0:
 		return
-	var name_fr: String = str(ctx.zombie_types.get(zt_id, {}).get("name", zt_id)).to_lower()
+	var name_fr: String = Lang.lower(str(ctx.zombie_types.get(zt_id, {}).get("name", zt_id)))
 	for i in count:
 		var p = ctx.crowd.spawn_special(zt, ctx.gunship.center, r_min, r_max)
 		if p == null:
 			break
 		var at: Vector2 = ctx.crowd.last_spawn
 		ctx.say("special_" + zt_id, _where(at),
-				"Base : %s repéré, %s." % [name_fr, where_fr(at)], "alert")
+				Lang.t("Base : %s repéré, %s.") % [name_fr, where_fr(at)], "alert")
 
 
 func _breach(count: int, radius: float, max_occ: int = BREACH_MAX_OCC) -> void:
@@ -239,7 +240,7 @@ func _breach(count: int, radius: float, max_occ: int = BREACH_MAX_OCC) -> void:
 			continue
 		ctx.buildings.infest(b, 4, ctx.rule("breach_grace_s", 0.0))
 		done += 1
-		ctx.say("breach", _where(p), "Base : intrusion dans un immeuble, %s. Des civils sont piégés !" % where_fr(p), "alert")
+		ctx.say("breach", _where(p), Lang.t("Base : intrusion dans un immeuble, %s. Des civils sont piégés !") % where_fr(p), "alert")
 
 
 ## Bouches de métro de la zone de jeu (indices de nœuds).
@@ -273,7 +274,7 @@ func _metro(count: int, r_min: float, r_max: float) -> void:
 		var got0: int = ctx.crowd.spawn_spread(c, r_min, r_max, count)
 		if got0 > 0:
 			ctx.say("new_group", _where(ctx.crowd.last_spawn, {"n": got0}),
-					"Base : nouveau groupe d'infectés (%d environ), %s." % [got0, where_fr(ctx.crowd.last_spawn)], "alert")
+					Lang.t("Base : nouveau groupe d'infectés (%d environ), %s.") % [got0, where_fr(ctx.crowd.last_spawn)], "alert")
 		return
 	var node: int = cands[ctx.wave_rng.randi_range(0, cands.size() - 1)]
 	var got: int = ctx.crowd.spawn_herd(node, count)
@@ -284,7 +285,7 @@ func _metro(count: int, r_min: float, r_max: float) -> void:
 		ctx.fx.metro_vent(p)
 	var sp: Vector2 = ctx.crowd.last_spawn
 	ctx.say("new_group_metro", _where(sp, {"n": got}),
-			"Base : un groupe d'infectés (%d environ) remonte du métro, %s." % [got, where_fr(sp)], "alert")
+			Lang.t("Base : un groupe d'infectés (%d environ) remonte du métro, %s.") % [got, where_fr(sp)], "alert")
 
 
 ## Assaut : un petit groupe arrive sur la porte déjà entamée d'un immeuble habité (au moins min_occ civils).
@@ -294,7 +295,7 @@ func _assault(count: int, radius: float, zombies: int, progress: float, min_occ:
 		if b < 0:
 			break
 		var p := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
-		ctx.say("assault", _where(p), "Base : assaut en cours sur un immeuble, %s. Des civils sont barricadés à l'intérieur." % where_fr(p), "alert")
+		ctx.say("assault", _where(p), Lang.t("Base : assaut en cours sur un immeuble, %s. Des civils sont barricadés à l'intérieur.") % where_fr(p), "alert")
 
 
 ## Choisit un immeuble habité (au moins min_occ civils), intact, ni infesté ni assiégé, à moins de `radius` du centre
@@ -388,7 +389,7 @@ func _endless_wave() -> void:
 		var wp: Array = e.get("wave_points", [60, 15])
 		ctx.score.on_wave(wave_n - 1, int(wp[0]) + int(wp[1]) * (wave_n - 2))
 	if wave_n >= 2:
-		ctx.say("wave", {"wave": wave_n} if wave_n <= 60 else {}, "Base : vague %d." % wave_n, "base")
+		ctx.say("wave", {"wave": wave_n} if wave_n <= 60 else {}, Lang.t("Base : vague %d.") % wave_n, "base")
 	if _due(e.get("metro", {})):
 		_metro(count, 150.0, 550.0)
 	else:
@@ -441,7 +442,7 @@ func civilian_lost(n: int, cause: String, at: Vector2 = Vector2.ZERO, b: int = -
 		_add_collateral(n, cause, at, false, 1, af)
 		if t - _last_col_msg > 6.0:
 			_last_col_msg = t
-			ctx.say("collateral", {}, "Base : civils touchés par vos tirs ! Identifiez vos cibles.", "alert")
+			ctx.say("collateral", {}, Lang.t("Base : civils touchés par vos tirs ! Identifiez vos cibles."), "alert")
 	else:
 		var w := 1
 		if cause == "inside" and ctx.buildings != null:
@@ -518,10 +519,10 @@ func _say_loss(cause: String, at: Vector2) -> void:
 			return                                # la consigne « immeuble perdu, rasez-le » couvre ce cas
 		if t - _last_loss_msg > 25.0:
 			_last_loss_msg = t
-			ctx.say("loss_inside", _where(at), "Base : des civils sont dévorés dans un immeuble, %s. Tenez la rue autour de l'immeuble." % where_fr(at), "alert")
+			ctx.say("loss_inside", _where(at), Lang.t("Base : des civils sont dévorés dans un immeuble, %s. Tenez la rue autour de l'immeuble.") % where_fr(at), "alert")
 	elif t - _last_loss_msg > 30.0:
 		_last_loss_msg = t
-		ctx.say("loss_street", _where(at), "Base : civils dévorés dans la rue, %s. Abattez les infectés près des fuyards." % where_fr(at), "alert")
+		ctx.say("loss_street", _where(at), Lang.t("Base : civils dévorés dans la rue, %s. Abattez les infectés près des fuyards.") % where_fr(at), "alert")
 
 
 ## Conseils parlés, une fois par immeuble : « immeuble perdu, rasez-le » et « porte attaquée, abattez les infectés devant la porte ».
@@ -537,11 +538,11 @@ func _advise(dt: float) -> void:
 		if adv == "raze" and (bs.advised[b] & 1) == 0 and t - _last_raze_msg > 8.0:
 			bs.advised[b] |= 1
 			_last_raze_msg = t
-			ctx.say("raze_advice", _where(p), "Base : immeuble perdu, %s. Vous pouvez le raser." % where_fr(p), "alert")
+			ctx.say("raze_advice", _where(p), Lang.t("Base : immeuble perdu, %s. Vous pouvez le raser.") % where_fr(p), "alert")
 		elif adv == "siege" and (bs.advised[b] & 2) == 0 and bs.occ[b] >= 3 and bs.siege[b] >= 0.3 * bs.door_hp[b] and t - _last_siege_msg > 20.0:
 			bs.advised[b] |= 2
 			_last_siege_msg = t
-			ctx.say("siege_alert", _where(p), "Base : porte attaquée, %s. Abattez les infectés devant la porte." % where_fr(p), "alert")
+			ctx.say("siege_alert", _where(p), Lang.t("Base : porte attaquée, %s. Abattez les infectés devant la porte.") % where_fr(p), "alert")
 
 
 func civilian_saved(n: int) -> void:
@@ -550,7 +551,7 @@ func civilian_saved(n: int) -> void:
 		ctx.score.on_saved(n)
 	if t - _last_save_msg > 15.0:
 		_last_save_msg = t
-		ctx.say("saved", {}, "Base : des civils ont rejoint un point d'évacuation.", "good")
+		ctx.say("saved", {}, Lang.t("Base : des civils ont rejoint un point d'évacuation."), "good")
 
 
 func zombie_killed(n: int, runner: bool = false, points: int = 0, ztype: int = 0) -> void:
@@ -560,11 +561,11 @@ func zombie_killed(n: int, runner: bool = false, points: int = 0, ztype: int = 0
 			ctx.score.on_zombie_killed(runner, false, points, ztype)
 	if ztype > 0:
 		var id: String = ctx.crowd.ZT_IDS[ztype]
-		var nm: String = str(ctx.zombie_types.get(id, {}).get("name", id)).to_lower()
-		ctx.say(id + "_down", {}, "Nocturne 2-1 : %s neutralisé." % nm, "good")
+		var nm: String = Lang.lower(str(ctx.zombie_types.get(id, {}).get("name", id)))
+		ctx.say(id + "_down", {}, Lang.t("Nocturne 2-1 : %s neutralisé.") % nm, "good")
 	if t - _last_kill_msg > 14.0:
 		_last_kill_msg = t
-		ctx.say("kills", {}, "Nocturne 2-1 : cibles neutralisées.", "info")
+		ctx.say("kills", {}, Lang.t("Nocturne 2-1 : cibles neutralisées."), "info")
 
 
 func on_building_destroyed(b: int, occ_alive: int, zombies: int, was_lost: bool = false) -> void:
@@ -581,14 +582,14 @@ func on_building_destroyed(b: int, occ_alive: int, zombies: int, was_lost: bool 
 			if ctx.score != null:
 				ctx.score.on_contained(occ_alive, w)
 			_add_collateral(occ_alive, "razed", at, true, w)
-			ctx.say("building_contained", {}, "Nocturne 2-1 : immeuble perdu rasé, contagion arrêtée.", "info")
+			ctx.say("building_contained", {}, Lang.t("Nocturne 2-1 : immeuble perdu rasé, contagion arrêtée."), "info")
 		else:
 			if ctx.score != null:
 				ctx.score.on_collateral(occ_alive, w)
 			_add_collateral(occ_alive, "razed", at, false, w)
-			ctx.say("building_lost", {"civ": occ_alive}, "Nocturne 2-1 : immeuble détruit, %d civils sous les décombres." % occ_alive, "alert")
+			ctx.say("building_lost", {"civ": occ_alive}, Lang.n("Nocturne 2-1 : immeuble détruit, %d civil sous les décombres.", "Nocturne 2-1 : immeuble détruit, %d civils sous les décombres.", occ_alive) % occ_alive, "alert")
 	else:
-		ctx.say("building_clear", {}, "Nocturne 2-1 : immeuble détruit, %d infectés neutralisés." % zombies, "info")
+		ctx.say("building_clear", {}, Lang.n("Nocturne 2-1 : immeuble détruit, %d infecté neutralisé.", "Nocturne 2-1 : immeuble détruit, %d infectés neutralisés.", zombies) % zombies, "info")
 	_check_thresholds()
 	if boss_state == "active" and b == boss_b:
 		_boss_down(zombies)
@@ -598,16 +599,16 @@ func on_breach(b: int) -> void:
 	if t - _last_breach_msg > 4.0:
 		_last_breach_msg = t
 		var pb := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
-		ctx.say("door_forced", _where(pb), "Base : porte forcée, des infectés pénètrent dans un immeuble, %s." % where_fr(pb), "alert")
+		ctx.say("door_forced", _where(pb), Lang.t("Base : porte forcée, des infectés pénètrent dans un immeuble, %s.") % where_fr(pb), "alert")
 
 
 func _check_thresholds() -> void:
 	if not _warn50 and lost * 2 >= max_lost:
 		_warn50 = true
-		ctx.say("warn_half", {}, "Base : pertes civiles à %d sur %d tolérées. Il faut tenir les rues !" % [lost, max_lost], "alert")
+		ctx.say("warn_half", {}, Lang.t("Base : pertes civiles à %d sur %d tolérées. Il faut tenir les rues !") % [lost, max_lost], "alert")
 	if not _warn80 and lost * 5 >= max_lost * 4:
 		_warn80 = true
-		ctx.say("warn_critical", {}, "Base : seuil critique, %d civils perdus. Une de plus et le secteur tombe." % lost, "alert")
+		ctx.say("warn_critical", {}, Lang.t("Base : seuil critique, %d civils perdus. Une de plus et le secteur tombe.") % lost, "alert")
 
 
 # ---------------------------------------------------------------- foyer d'infection (boss)
@@ -639,11 +640,11 @@ func _start_boss() -> void:
 	var site: Dictionary = bs.site(b)
 	boss_name = str(site.get("name", ""))
 	var p := Vector2(ctx.city.b_cx[b], ctx.city.b_cz[b])
-	var what := "un immeuble"
+	var what := Lang.t("un immeuble")
 	if boss_name != "":
-		what = "%s (%s)" % [boss_name, str(site.get("label", "")).to_lower()]
+		what = "%s (%s)" % [boss_name, Lang.lower(str(site.get("label", "")))]
 	ctx.say("boss_start", _where(p, {"n": zn}),
-			"Base : foyer d'infection ! %s est tombé, %d infectés en sortent, %s. Rasez-le au 105 mm : sans cela, le secteur est perdu." % [what, zn, where_fr(p)], "alert")
+			Lang.t("Base : foyer d'infection ! %s est tombé, %d infectés en sortent, %s. Rasez-le au 105 mm : sans cela, le secteur est perdu.") % [what, zn, where_fr(p)], "alert")
 
 
 ## Immeuble du foyer : un lieu stratégique du secteur encore debout et dans la zone de jeu, tiré avec le générateur du scénario (le défi du jour
@@ -670,19 +671,19 @@ func _update_boss() -> void:
 	var left := time_left()
 	if left <= 90.0 and (_boss_warn & 1) == 0:
 		_boss_warn |= 1
-		ctx.say("boss_90", {}, "Base : une minute et demie pour raser le foyer d'infection, sinon le secteur est perdu.", "alert")
+		ctx.say("boss_90", {}, Lang.t("Base : une minute et demie pour raser le foyer d'infection, sinon le secteur est perdu."), "alert")
 	elif left <= 30.0 and (_boss_warn & 2) == 0:
 		_boss_warn |= 2
-		ctx.say("boss_30", {}, "Base : trente secondes ! Le foyer d'infection tient encore.", "alert")
+		ctx.say("boss_30", {}, Lang.t("Base : trente secondes ! Le foyer d'infection tient encore."), "alert")
 
 
 func _boss_down(inside: int) -> void:
 	boss_state = "destroyed"
 	if ctx.score != null:
 		ctx.score.on_boss(boss_points)
-	var msg := "Base : foyer d'infection rasé ! Prime : %d points." % boss_points
+	var msg := Lang.t("Base : foyer d'infection rasé ! Prime : %d points.") % boss_points
 	if inside > 0:
-		msg += " %d infectés sont morts sous les décombres." % inside
+		msg += " " + Lang.n("%d infecté est mort sous les décombres.", "%d infectés sont morts sous les décombres.", inside) % inside
 	ctx.say("boss_down", {}, msg, "good")
 
 
@@ -695,7 +696,7 @@ static func compass_idx(from: Vector2, to: Vector2) -> int:
 
 
 static func compass_fr(from: Vector2, to: Vector2) -> String:
-	var names := ["au nord", "au nord-est", "à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ouest", "au nord-ouest"]
+	var names := [Lang.t("au nord"), Lang.t("au nord-est"), Lang.t("à l'est"), Lang.t("au sud-est"), Lang.t("au sud"), Lang.t("au sud-ouest"), Lang.t("à l'ouest"), Lang.t("au nord-ouest")]
 	return names[compass_idx(from, to)]
 
 
@@ -715,4 +716,4 @@ func _where(p: Vector2, extra: Dictionary = {}) -> Dictionary:
 func where_fr(p: Vector2) -> String:
 	var a: Vector2 = ctx.gunship.aim
 	var dist := int(round(a.distance_to(p) / 50.0)) * 50
-	return "%s de votre visée, à %d m" % [compass_fr(a, p), dist]
+	return Lang.t("%s de votre visée, à %d m") % [compass_fr(a, p), dist]

@@ -2,6 +2,8 @@ extends RefCounted
 ## Données de progression : grades, améliorations, médailles, cosmétiques (fichiers data/*.json).
 ## Chargées une fois et partagées par le profil, l'atelier et les écrans.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const FILES := {
 	"progression": "res://data/progression.json",
 	"upgrades": "res://data/upgrades.json",
@@ -56,7 +58,7 @@ static func load_all() -> RefCounted:
 		if typeof(j) != TYPE_DICTIONARY:
 			d.error = "fichier illisible : %s" % FILES[k]
 			return d
-		raw[k] = j
+		raw[k] = Lang.data(str(k), j)
 	d._index(raw)
 	return d
 

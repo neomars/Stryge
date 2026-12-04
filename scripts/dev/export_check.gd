@@ -20,7 +20,11 @@ const REQUIRED_JSON := [
 	"res://data/cities/quartier_latin.json", "res://data/cities/montmartre.json", "res://data/cities/halles.json",
 	"res://data/cities/defense.json", "res://data/cities/stade.json",
 	"res://audio/sfx/sfx.json", "res://audio/radio/voices.json",
+	"res://data/lang/schema.json", "res://data/lang/en.json", "res://data/lang/es.json", "res://data/lang/ru.json", "res://data/lang/de.json",
 ]
+## Tables de traduction (data/lang/<code>.json) : chacune doit contenir au moins ce nombre de textes (1 194 à ce jour).
+const LANG_CODES := ["en", "es", "ru", "de"]
+const MIN_LANG_TEXTS := 1000
 const REQUIRED_WAV := ["res://audio/radio/voices.wav"]
 const SFX_DIR := "res://audio/sfx"
 const MIN_SFX := 20
@@ -42,6 +46,14 @@ static func run(report_path: String = "") -> int:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if typeof(d) != TYPE_DICTIONARY:
 			problems.append("JSON illisible ou vide : " + path)
+		checked += 1
+
+	for c in LANG_CODES:
+		var lp := "res://data/lang/%s.json" % c
+		var ld = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null
+		var lt = (ld as Dictionary).get("t") if ld is Dictionary else null
+		if not (lt is Dictionary) or (lt as Dictionary).size() < MIN_LANG_TEXTS:
+			problems.append("table de traduction vide ou incomplète : " + lp)
 		checked += 1
 
 	var wavs: Array[String] = []
