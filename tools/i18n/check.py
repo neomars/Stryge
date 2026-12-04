@@ -6,7 +6,9 @@ Vérifie, pour chaque langue (en, es, ru, de) :
   - chaque texte français extrait par extract.py a une traduction non vide, et aucune clé en trop ne traîne ;
   - les formats % (%d, %s, %.1f, %03d...) sont les mêmes, dans le même ordre, que dans le texte français (GDScript ne les
     permute pas) ; les repères {c}, {e}, {v}... sont les mêmes ; les espaces de début et de fin et les retours à la ligne aussi ;
-  - un pluriel a le bon nombre de formes (2, et 3 en russe), chacune avec les mêmes formats que le texte français.
+  - un pluriel a le bon nombre de formes (2, et 3 en russe), chacune avec les mêmes formats que le texte français ;
+  - la section « voice » (textes lus par la radio, voir tools/audio/radio_text.py) : toutes les phrases du script ont un texte lu, sans
+    chiffre ni lettre d'un autre alphabet, et « voice.tts » ne garde aucun texte qui a disparu du script.
 Avertit (sans échouer) quand un texte français tout en majuscules n'a pas une traduction tout en majuscules.
 
 Usage : python3 tools/i18n/check.py          (code de sortie 1 s'il y a des erreurs ; utilisé par la compilation GitHub)
@@ -17,7 +19,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 import extract  # noqa: E402
+import radio_text  # noqa: E402
 
 LANGS = ["en", "es", "ru", "de"]
 FORMS = {"en": 2, "es": 2, "ru": 3, "de": 2}
@@ -90,6 +94,15 @@ def main():
         for key in n:
             if key not in plural:
                 errors.append("%s : clé en trop dans « n » : %r" % (lang, key))
+        voice = table.get("voice")
+        if not isinstance(voice, dict) or not isinstance(voice.get("pron"), dict) or not isinstance(voice.get("tts"), dict):
+            errors.append("%s : il faut une section « voice » avec « pron » et « tts »" % path.name)
+        else:
+            if not all(isinstance(v, str) and v != "" for v in list(voice["tts"].values()) + list(voice["pron"].values())):
+                errors.append("%s : voice.tts et voice.pron n'acceptent que des textes non vides" % path.name)
+            else:
+                for pb in radio_text.check_language(lang, extract.ROOT):
+                    errors.append("%s [voice] %s" % (lang, pb))
     for w in warns[:40]:
         print("avertissement :", w)
     if len(warns) > 40:

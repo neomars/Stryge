@@ -2064,6 +2064,7 @@ func _draw_help(sz: Vector2) -> void:
 		["T", Lang.t("taille du texte (3 niveaux)")],
 		["H", Lang.t("cette aide")],
 		[Lang.t("ÉCHAP / P"), Lang.t("pause")],
+		["Q", Lang.t("en pause : quitter la partie en cours")],
 	]
 	if ctx.designator != null and ctx.designator.level() > 0:
 		rows.insert(4, [Lang.t("CLIC DROIT / E"), Lang.t("désigner un infecté au laser · relâcher")])
@@ -2136,11 +2137,28 @@ func _wrap_lines(s: String, fs: float, maxw: float) -> Array:
 
 func _draw_pause(sz: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.5))
-	_txt(Vector2(0, sz.y * 0.5), Lang.t("PAUSE"), 40, ink_main, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	_txt(Vector2(0, sz.y * 0.5 + _s(36.0)), Lang.t("Échap ou P pour reprendre"), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	_txt(Vector2(0, sz.y * 0.5 + _s(64.0)), Lang.t("T : taille du texte (%s)") % Lang.t(str(TEXT_NAMES[text_level])).to_lower(), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	var lines: Array = [
+		[36.0, Lang.t("Échap ou P pour reprendre"), ink_dim],
+		[64.0, Lang.t("T : taille du texte (%s)") % Lang.t(str(TEXT_NAMES[text_level])).to_lower(), ink_dim],
+	]
+	var qy := 92.0
 	if ctx.director.endless:
-		_txt(Vector2(0, sz.y * 0.5 + _s(92.0)), Lang.t("Entrée : mettre fin à la patrouille (le score est conservé)"), 16, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		lines.append([qy, Lang.t("Entrée : mettre fin à la patrouille (le score est conservé)"), ink_siege])
+		qy += 28.0
+	lines.append([qy, Lang.t("Q : quitter la partie en cours (rien n'est enregistré)"), ink_dim])
+	# un fond sombre derrière les textes : au centre passent la visée, le journal de la radio et les compteurs, que la pause n'assombrit
+	# qu'à moitié, et la ligne de la touche Q (longue en russe et en allemand) leur passait dessus
+	var title := Lang.t("PAUSE")
+	var wmax := _w(title, 40.0)
+	for l in lines:
+		wmax = maxf(wmax, _w(str(l[1]), 16.0))
+	var pad := _s(22.0)
+	var top := sz.y * 0.5 - _s(52.0)
+	var bottom := sz.y * 0.5 + _s(qy) + _s(16.0)
+	draw_rect(Rect2((sz.x - wmax) * 0.5 - pad, top, wmax + 2.0 * pad, bottom - top), Color(0, 0, 0, 0.62))
+	_txt(Vector2(0, sz.y * 0.5), title, 40, ink_main, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	for l in lines:
+		_txt(Vector2(0, sz.y * 0.5 + _s(float(l[0]))), str(l[1]), 16, l[2], HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 
 
 ## Score, série et derniers gains (en haut à droite, sous les compteurs).

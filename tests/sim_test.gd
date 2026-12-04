@@ -31,6 +31,7 @@ const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Lang := preload("res://scripts/core/lang.gd")
 const Updater := preload("res://scripts/meta/updater.gd")
+const RadioComms := preload("res://scripts/core/radio.gd")
 
 var failures := 0
 var n_bots := 4
@@ -49,6 +50,7 @@ var lot8_only := false           # --lot8 : seulement les essais du lot 8 (zone 
 var lot9_only := false           # --lot9 : seulement les essais du lot 9 (lieux stratégiques, foyer d'infection, Recrue à moitié moins d'infectés)
 var lot10_only := false          # --lot10 : seulement les essais du lot 10 (parties plus courtes, vagues éparpillées, rues peuplées de civils qui fuient)
 var lot11_only := false          # --lot11 : seulement les essais du lot 11 (langues, mise à jour depuis GitHub)
+var lot12_only := false          # --lot12 : seulement les essais du lot 12 (voix de la radio dans les cinq langues, touche Q de la pause)
 var probe8 := false              # --probe8 : mesure (sans verdict) du comportement de la foule dans le secteur --sector sur --secs secondes
 var probe_secs := 120.0
 var lot5_only := false          # --lot5 : ne lance que les tests des mutateurs, spéciaux, appuis et modes de jeu (itération rapide)
@@ -190,6 +192,8 @@ func _initialize() -> void:
 			lot10_only = true
 		elif a == "--lot11":
 			lot11_only = true
+		elif a == "--lot12":
+			lot12_only = true
 		elif a == "--probe8":
 			probe8 = true
 		elif a.begins_with("--secs="):
@@ -226,6 +230,11 @@ func _process(_delta: float) -> bool:
 	if probe8:
 		_probe8()
 		quit(0)
+		return true
+	if lot12_only:
+		_test_lot12()
+		print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
+		quit(1 if failures > 0 else 0)
 		return true
 	if lot11_only:
 		_test_lot11()
@@ -290,6 +299,7 @@ func _process(_delta: float) -> bool:
 	_test_lot9()
 	_test_lot10()
 	_test_lot11()
+	_test_lot12()
 	_test_idle_game()
 	_test_bot_games()
 	print("\nDurée %.1f s — échecs : %d" % [(Time.get_ticks_msec() - t0) / 1000.0, failures])
@@ -555,6 +565,19 @@ func _bank_keys(radio: Dictionary) -> Array:
 	return keys
 
 
+## Banques de voix des cinq langues (audio/radio/<code>/voices.json) : pour chacune, les clés du script qui lui manquent.
+func _banks_missing(radio: Dictionary) -> Array:
+	var bad: Array = []
+	var keys: Array = _bank_keys(radio)
+	for c in Lang.CODES:
+		var meta: Dictionary = _json("res://audio/radio/%s/voices.json" % c)
+		var bank: Dictionary = meta.get("clips", {})
+		var absent: Array = keys.filter(func(k): return not bank.has(k))
+		if not absent.is_empty():
+			bad.append("%s : %d absentes %s" % [c, absent.size(), str(absent.slice(0, 3))])
+	return bad
+
+
 func _slot_ok(radio: Dictionary, slot: String, v: int) -> bool:
 	var r: Array = radio["slots"][slot]["range"]
 	return v >= int(r[0]) and v <= int(r[1]) and (v - int(r[0])) % int(r[2]) == 0
@@ -610,9 +633,8 @@ func _test_objectives() -> void:
 	var need_ev := ["obj_done", "obj_failed", "obj_hidden", "obj_time30", "obj_time10", "obj_reinforce"]
 	var miss_ev: Array = need_ev.filter(func(e): return not radio["events"].has(e))
 	_check(miss_ev.is_empty(), "événements radio de suivi présents %s" % str(miss_ev))
-	var bank: Dictionary = _json("res://audio/radio/voices.json")["clips"]
-	var absent: Array = _bank_keys(radio).filter(func(k): return not bank.has(k))
-	_check(absent.is_empty(), "la banque de voix contient toutes les phrases du script (%d manquantes) %s" % [absent.size(), str(absent.slice(0, 4))])
+	var bad_banks: Array = _banks_missing(radio)
+	_check(bad_banks.is_empty(), "la banque de voix de chacune des cinq langues contient toutes les phrases du script %s" % str(bad_banks))
 
 	# --- chasse : réussite, échec, récompense
 	var hunt := {"id": "h", "kind": "secondary", "type": "hunt", "t": 0, "duration": 30, "count": 5, "title": "Chasse", "reward": {"points": 111}}
@@ -1176,9 +1198,8 @@ func _test_campaign() -> void:
 	var d = Defs.load_all()
 	_check(d.ok() and d.sectors.size() == 5 and d.levels.size() == 3, "%d secteurs et %d niveaux de difficulté se chargent (%s)" % [d.sectors.size(), d.levels.size(), d.error])
 	var radio: Dictionary = _json("res://data/radio_script.json")
-	var bank: Dictionary = _json("res://audio/radio/voices.json")["clips"]
-	var absent: Array = _bank_keys(radio).filter(func(k): return not bank.has(k))
-	_check(absent.is_empty(), "la banque de voix couvre tout le script, répliques « métro » comprises (%d manquantes) %s" % [absent.size(), str(absent.slice(0, 4))])
+	var bad_banks: Array = _banks_missing(radio)
+	_check(bad_banks.is_empty(), "les banques de voix des cinq langues couvrent tout le script, répliques « métro » comprises %s" % str(bad_banks))
 	var bad: Array = []
 	var ids := {}
 	var prev_unlock := -1
@@ -2957,9 +2978,8 @@ func _test_lot5_radio() -> void:
 		if not radio["events"].has(ev):
 			say_all = false
 	_check(say_all, "chaque événement conservé en panne radio existe dans le script (%d)" % Ctx.RADIO_DOWN_KEEP.size())
-	var bank: Dictionary = _json("res://audio/radio/voices.json")["clips"]
-	var absent: Array = _bank_keys(radio).filter(func(k): return not bank.has(k))
-	_check(absent.is_empty(), "la banque de voix couvre tout le script (%d répliques, %d absentes)" % [bank.size(), absent.size()])
+	var bad_banks: Array = _banks_missing(radio)
+	_check(bad_banks.is_empty(), "les banques de voix des cinq langues couvrent tout le script (%d répliques en français) %s" % [_json("res://audio/radio/fr/voices.json")["clips"].size(), str(bad_banks)])
 	# toute annonce de vague et de spéciaux sort du directeur avec une clé connue du script
 	var src := FileAccess.get_file_as_string("res://scripts/sim/director.gd") + FileAccess.get_file_as_string("res://scripts/core/supports.gd")
 	var unknown: Array = []
@@ -5336,7 +5356,7 @@ func _lot11_tables() -> void:
 	Lang.use("xx")
 	_check(Lang.code == "fr", "une langue inconnue donne le français")
 	Lang.use("de")
-	_check(not Lang.has_voices(), "en allemand, la radio n'a que son texte (voix enregistrées en français)")
+	_check(Lang.has_voices() and Lang.voice_dir() == "res://audio/radio/de/", "en allemand, la radio parle aussi (banque audio/radio/de)")
 	_check(Lang.name_of() == "Deutsch" and Lang.name_of("ru") == "Русский" and Lang.name_of("fr") == "Français", "chaque langue porte son propre nom")
 
 
@@ -5650,3 +5670,158 @@ func _lot11_updater() -> void:
 	_check(not bool(back.settings.get("update_check", true)), "le réglage « pas de vérification » est relu")
 	for ext in ["", ".bak", ".tmp"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pnc_test_update_profile.json" + ext))
+
+
+# ================================================================ lot 12 : voix de la radio dans les cinq langues, touche Q de la pause
+
+func _test_lot12() -> void:
+	print("# lot 12 : voix de la radio dans chaque langue")
+	_lot12_banks()
+	_lot12_radio()
+	Lang.use("fr")
+	print("# lot 12 : pause, touche Q")
+	_lot12_quit()
+	Lang.use("fr")
+
+
+## Une banque par langue (audio/radio/<code>/) : WAV mono 8 bits à 8 kHz, index cohérent, phrases dites dans la langue.
+func _lot12_banks() -> void:
+	var fr: Dictionary = _json("res://audio/radio/fr/voices.json")
+	var fr_spoken: Dictionary = fr.get("spoken", {})
+	var sizes: Array = []
+	for c in Lang.CODES:
+		var dir := "res://audio/radio/%s/" % c
+		_check(Lang.voice_dir(c) == dir, "[%s] la banque de voix se trouve dans %s" % [c, dir])
+		var meta: Dictionary = _json(dir + "voices.json")
+		var clips: Dictionary = meta.get("clips", {})
+		_check(int(meta.get("rate", 0)) == 8000 and int(meta.get("bits", 0)) == 8, "[%s] banque en 8 bits, 8 kHz" % c)
+		_check(clips.size() >= 400, "[%s] la banque compte %d phrases (400 au moins)" % [c, clips.size()])
+		var spk: Dictionary = meta.get("speakers", {})
+		_check(spk.has("base") and spk.has("avion") and spk.has("tireur"), "[%s] les trois intervenants ont leur voix (%s)" % [c, str(spk.keys())])
+		var w: AudioStreamWAV = AudioStreamWAV.load_from_file(dir + "voices.wav")
+		_check(w != null and w.format == AudioStreamWAV.FORMAT_8_BITS and not w.stereo and w.mix_rate == 8000,
+				"[%s] voices.wav est un WAV mono 8 bits à 8 kHz" % c)
+		if w == null:
+			continue
+		# un bloc RIFF de taille impaire doit être suivi d'un octet de remplissage ; sans lui, Godot signale une erreur de lecture
+		var fa := FileAccess.open(dir + "voices.wav", FileAccess.READ)
+		_check(fa != null and fa.get_length() % 2 == 0, "[%s] voices.wav a une taille paire (octet de remplissage du bloc RIFF)" % c)
+		var data: PackedByteArray = w.data
+		sizes.append(data.size())
+		var end_ok := true
+		var keys: Array = clips.keys()
+		keys.sort()
+		for k in keys:
+			var cl: Array = clips[k]
+			if int(cl[0]) < 0 or int(cl[1]) < 400 or int(cl[0]) + int(cl[1]) > data.size():
+				end_ok = false
+		_check(end_ok, "[%s] chaque phrase tient dans le fichier et dure au moins 50 ms" % c)
+		# niveau sonore de quelques phrases réparties dans la banque : ni muettes, ni écrêtées
+		var quiet := 0
+		var loud := 0
+		var step := maxi(keys.size() / 40, 1)
+		for i in range(0, keys.size(), step):
+			var cl: Array = clips[keys[i]]
+			var acc := 0.0
+			var peak := 0
+			for j in range(int(cl[0]), int(cl[0]) + int(cl[1])):
+				var b := int(data[j])
+				if b > 127:
+					b -= 256
+				acc += float(b * b)
+				peak = maxi(peak, absi(b))
+			var rms := sqrt(acc / float(maxi(int(cl[1]), 1)))
+			if rms < 3.0:
+				quiet += 1
+			if peak > 126 and rms > 60.0:
+				loud += 1
+		_check(quiet == 0 and loud == 0, "[%s] niveau sonore des phrases d'essai : %d muettes, %d écrêtées" % [c, quiet, loud])
+		# la banque est bien dans la langue : le texte lu diffère du français (sauf noms propres) et l'alphabet est le bon
+		var spoken: Dictionary = meta.get("spoken", {})
+		if c == "fr":
+			_check(spoken.size() == clips.size(), "[fr] le texte lu de chaque phrase est enregistré (%d)" % spoken.size())
+		else:
+			var diff := 0
+			var cyr := 0
+			var letters := 0
+			for k in spoken:
+				if str(spoken[k]) != str(fr_spoken.get(k, "")):
+					diff += 1
+				for ch in str(spoken[k]):
+					if ch.unicode_at(0) >= 0x0400 and ch.unicode_at(0) <= 0x04FF:
+						cyr += 1
+						break
+			letters = spoken.size()
+			_check(diff * 100 >= letters * 85, "[%s] au moins 85 %% des phrases sont dites autrement qu'en français (%d sur %d)" % [c, diff, letters])
+			if c == "ru":
+				_check(cyr * 100 >= letters * 90, "[ru] les phrases sont lues en cyrillique (%d sur %d)" % [cyr, letters])
+	var tot := 0
+	for z in sizes:
+		tot += int(z)
+	_check(tot < 28000000, "les cinq banques tiennent dans le budget de poids (%.1f Mo sur 28)" % (float(tot) / 1000000.0))
+
+
+## La radio du jeu assemble ses échanges avec la banque de la langue en cours : chaque réplique du script est dite, dans chaque langue.
+func _lot12_radio() -> void:
+	var host := Node.new()
+	root.add_child(host)
+	var params := {"dir": 3, "dist": 700, "n": 12, "civ": 5, "secs": 60, "hold": 90, "civs": 6, "hunt_n": 20, "grp_n": 10, "wave": 7}
+	var total := {}
+	for c in Lang.CODES:
+		Lang.use(c)
+		var r = RadioComms.new()
+		r.setup(null, host, {})
+		_check(r.has_voices and Lang.has_voices(), "[%s] la radio a chargé sa banque de voix" % c)
+		var n_lines := 0
+		var n_audio := 0
+		var longest := 0.0
+		var tot := 0.0
+		var shown := ""
+		for ev in r._events.values():
+			for variant in ev["variants"]:
+				for line in variant:
+					var b: Dictionary = r._build_line(line, params, ev)
+					n_lines += 1
+					if bool(b["has_audio"]):
+						n_audio += 1
+						tot += float(b["dur"])
+						longest = maxf(longest, float(b["dur"]))
+					if shown == "" and str(line["who"]) == "base" and str(b["text"]).length() > 25:
+						shown = str(b["text"])
+		_check(n_lines > 100 and n_audio == n_lines, "[%s] les %d répliques du script sont toutes dites (%d avec la voix)" % [c, n_lines, n_audio])
+		_check(longest > 1.0 and longest < 30.0, "[%s] la réplique la plus longue dure %.1f s" % [c, longest])
+		total[c] = tot
+		r._voice.free()
+		r._bed.free()
+	for c in ["en", "es", "ru", "de"]:
+		var ratio: float = float(total[c]) / float(total["fr"])
+		_check(ratio > 0.5 and ratio < 2.0, "[%s] durée totale des échanges comparable à celle du français (×%.2f)" % [c, ratio])
+	host.free()
+
+
+## Touche Q de la pause : quitte la partie en cours (le déroulé complet, avec rechargement de la scène, est le scénario « quit »
+## du pilote automatique, joué en CI dans les cinq langues).
+func _lot12_quit() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check(src.contains("if event.keycode == KEY_Q and state == \"paused\":") and src.contains("func quit_mission()"),
+			"main.gd : la lettre Q (event.keycode, donc aussi sur un clavier AZERTY) appelle quit_mission()")
+	var i := src.find("func quit_mission()")
+	var body := src.substr(i, 400)
+	_check(body.find("state != \"paused\"") >= 0 and body.find("state != \"paused\"") < body.find("reload_current_scene"),
+			"quit_mission() ne fait rien hors pause (et recharge la scène ensuite)")
+	var mn = Main.new()
+	for st in ["briefing", "playing", "ended"]:
+		mn.state = st
+		mn.quit_mission()                       # hors pause : retour immédiat, sans toucher ni profil ni scène
+		_check(mn.state == st, "la touche Q est sans effet à l'état « %s »" % st)
+	mn.free()
+	var hud_src := FileAccess.get_file_as_string("res://scripts/ui/hud.gd")
+	_check(hud_src.contains("Q : quitter la partie en cours (rien n'est enregistré)") and hud_src.contains("en pause : quitter la partie en cours"),
+			"la pause et l'aide annoncent la touche Q")
+	for c in ["en", "es", "ru", "de"]:
+		Lang.use(c)
+		var t1 := Lang.t("Q : quitter la partie en cours (rien n'est enregistré)")
+		var t2 := Lang.t("en pause : quitter la partie en cours")
+		_check(t1.begins_with("Q") and t1 != "Q : quitter la partie en cours (rien n'est enregistré)" and t2 != "en pause : quitter la partie en cours",
+				"[%s] les textes de la touche Q sont traduits (%s)" % [c, t1])
+

@@ -17,11 +17,31 @@ def write_wav(path, x, sr):
         w.writeframes(pcm.tobytes())
 
 
+def write_wav8(path, x, sr):
+    """Écrit un WAV mono PCM 8 bits (non signé, silence = 128) : x en flottants borné à [-1, 1], quantifié sur ±127."""
+    pcm = (np.round(np.clip(x, -1.0, 1.0) * 127.0) + 128.0).astype(np.uint8)
+    if pcm.size % 2:
+        # un bloc RIFF de taille impaire doit être suivi d'un octet de remplissage, que le module wave n'écrit pas : Godot
+        # cherche cet octet et signale une erreur de lecture quand il manque. On finit donc par un échantillon de silence.
+        pcm = np.append(pcm, np.uint8(128))
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(1)
+        w.setframerate(int(sr))
+        w.writeframes(pcm.tobytes())
+
+
 def read_wav(path):
+    """Lit un WAV PCM 8 ou 16 bits : (échantillons en flottants, cadence). Le 8 bits est relu à l'échelle de write_wav8 (±127)."""
     with wave.open(str(path), "rb") as w:
         sr = w.getframerate()
         ch = w.getnchannels()
-        raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64) / 32768.0
+        width = w.getsampwidth()
+        frames = w.readframes(w.getnframes())
+    if width == 1:
+        raw = (np.frombuffer(frames, dtype=np.uint8).astype(np.float64) - 128.0) / 127.0
+    else:
+        raw = np.frombuffer(frames, dtype="<i2").astype(np.float64) / 32768.0
     if ch > 1:
         raw = raw.reshape(-1, ch).mean(axis=1)
     return raw, sr

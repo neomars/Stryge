@@ -106,9 +106,14 @@ static func is_fr() -> bool:
 	return code == "fr"
 
 
-## Les voix de la radio sont enregistrées en français : dans les autres langues, la radio n'a que son texte.
+## Dossier de la banque de voix de la radio, dans la langue en cours (une banque par langue : audio/radio/<code>/voices.wav).
+static func voice_dir(c: String = "") -> String:
+	return "res://audio/radio/%s/" % (code if c == "" else c)
+
+
+## La radio parle dans la langue en cours (une banque de voix existe pour elle) ; sinon elle n'a que son texte.
 static func has_voices() -> bool:
-	return code == "fr"
+	return FileAccess.file_exists(voice_dir() + "voices.wav")
 
 
 ## Nom de la langue en cours, dans cette langue.

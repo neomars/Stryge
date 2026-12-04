@@ -305,6 +305,7 @@
   "cette aide": "this help",
   "ÉCHAP / P": "ESC / P",
   "pause": "pause",
+  "en pause : quitter la partie en cours": "while paused: quit the current game",
   "CLIC DROIT / E": "RIGHT CLICK / E",
   "désigner un infecté au laser · relâcher": "designate an infected with the laser · release",
   "appuis sur la visée : barrage · drone · leurre · largage": "supports on the aim point: barrage · drone · decoy · drop",
@@ -327,6 +328,7 @@
   "Échap ou P pour reprendre": "Esc or P to resume",
   "T : taille du texte (%s)": "T: text size (%s)",
   "Entrée : mettre fin à la patrouille (le score est conservé)": "Enter: end the patrol (your score is kept)",
+  "Q : quitter la partie en cours (rien n'est enregistré)": "Q: quit the current game (nothing is saved)",
   "SCORE %s": "SCORE %s",
   "SÉRIE %d   ×%d": "STREAK %d   ×%d",
   "NORMAL": "NORMAL",
@@ -1274,5 +1276,29 @@
   "Encore %d étoile pour ouvrir %s.": ["%d more star to unlock %s.", "%d more stars to unlock %s."],
   "Prochain secteur : %s, encore %d étoile.": ["Next sector: %s, %d more star.", "Next sector: %s, %d more stars."],
   "%d amélioration à votre portée à l'atelier.": ["%d upgrade within your reach at the workshop.", "%d upgrades within your reach at the workshop."]
+ },
+ "voice": {
+  "pron": {"Lutèce": "Lutess"},
+  "tts": {
+   "Demande de barrage de cent cinq.": "Requesting a one-oh-five barrage.",
+   "Lutèce, ici Nocturne deux un.": "Lutess, this is Nocturne two-one.",
+   "Tireur, le vingt-cinq ne suffira pas.": "Gunner, the twenty-five won't be enough.",
+   "Tireur, prenez le cent cinq.": "Gunner, take the one-oh-five.",
+   "Nocturne deux un, ici Lutèce.": "Nocturne two-one, this is Lutess.",
+   "Je passe au cent cinq.": "Switching to the one-oh-five.",
+   "Je prends le cent cinq.": "I'm taking the one-oh-five.",
+   "{v} de votre visée.": "{v} of your aim point.",
+   "à {w} mètres.": "{w} meters away.",
+   "{w} environ.": "About {w}.",
+   "un seul infecté.": "Just one infected.",
+   "{w} civils sous les décombres.": "{w} civilians under the rubble.",
+   "un civil sous les décombres.": "One civilian under the rubble.",
+   "{w} secondes.": "{w} seconds.",
+   "Tenez {w} secondes.": "Hold for {w} seconds.",
+   "Sauvez {w} civils.": "Save {w} civilians.",
+   "Neutralisez {w} infectés.": "Neutralize {w} infected.",
+   "Groupe de {w} infectés.": "Group of {w} infected.",
+   "Vague {w}.": "Wave {w}."
+  }
  }
 }
