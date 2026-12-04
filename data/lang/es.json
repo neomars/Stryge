@@ -305,6 +305,7 @@
   "cette aide": "esta ayuda",
   "ÉCHAP / P": "ESC / P",
   "pause": "pausa",
+  "en pause : quitter la partie en cours": "en pausa: abandonar la partida en curso",
   "CLIC DROIT / E": "CLIC DERECHO / E",
   "désigner un infecté au laser · relâcher": "designar un infectado con el láser · soltar",
   "appuis sur la visée : barrage · drone · leurre · largage": "apoyos sobre el punto de mira: barrera · dron · señuelo · lanzamiento",
@@ -327,6 +328,7 @@
   "Échap ou P pour reprendre": "Esc o P para reanudar",
   "T : taille du texte (%s)": "T: tamaño del texto (%s)",
   "Entrée : mettre fin à la patrouille (le score est conservé)": "Intro: terminar la patrulla (se conserva la puntuación)",
+  "Q : quitter la partie en cours (rien n'est enregistré)": "Q: abandonar la partida en curso (no se guarda nada)",
   "SCORE %s": "PUNTOS %s",
   "SÉRIE %d   ×%d": "RACHA %d   ×%d",
   "NORMAL": "NORMAL",
@@ -1274,5 +1276,29 @@
   "Encore %d étoile pour ouvrir %s.": ["Falta %d estrella para abrir %s.", "Faltan %d estrellas para abrir %s."],
   "Prochain secteur : %s, encore %d étoile.": ["Siguiente sector: %s, falta %d estrella.", "Siguiente sector: %s, faltan %d estrellas."],
   "%d amélioration à votre portée à l'atelier.": ["%d mejora a su alcance en el taller.", "%d mejoras a su alcance en el taller."]
+ },
+ "voice": {
+  "pron": {"Lutèce": "Lutés"},
+  "tts": {
+   "Demande de barrage de cent cinq.": "Solicito fuego de barrera de ciento cinco.",
+   "Lutèce, ici Nocturne deux un.": "Lutés, aquí Nocturne dos uno.",
+   "Tireur, le vingt-cinq ne suffira pas.": "Artillero, el veinticinco no bastará.",
+   "Tireur, prenez le cent cinq.": "Artillero, use el ciento cinco.",
+   "Nocturne deux un, ici Lutèce.": "Nocturne dos uno, aquí Lutés.",
+   "Je passe au cent cinq.": "Cambio al ciento cinco.",
+   "Je prends le cent cinq.": "Tomo el ciento cinco.",
+   "{v} de votre visée.": "{v} de su punto de mira.",
+   "à {w} mètres.": "A {w} metros.",
+   "{w} environ.": "Unos {w} infectados.",
+   "un seul infecté.": "Un solo infectado.",
+   "{w} civils sous les décombres.": "{w} civiles bajo los escombros.",
+   "un civil sous les décombres.": "Un civil bajo los escombros.",
+   "{w} secondes.": "{w} segundos.",
+   "Tenez {w} secondes.": "Resistan {w} segundos.",
+   "Sauvez {w} civils.": "Salven a {w} civiles.",
+   "Neutralisez {w} infectés.": "Neutralicen a {w} infectados.",
+   "Groupe de {w} infectés.": "Grupo de {w} infectados.",
+   "Vague {w}.": "Oleada {w}."
+  }
  }
 }

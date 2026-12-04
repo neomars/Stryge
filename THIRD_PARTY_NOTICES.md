@@ -54,12 +54,41 @@ Les cartes d'où viennent les immeubles gardent leurs licences. « © contribute
 Noms, longitudes, latitudes et lignes des stations utilisées pour les bouches de métro. Les positions sont celles des accès déjà placés dans les cartes, c'est-à-dire des nœuds de rue à 90 m au plus de la
 station : elles viennent des positions des lignes 1 à 6 et 14 du dépôt `atom-84/fluctuat-nec-mergitur-d3` (voir plus haut : aucune licence dans ce dépôt, seules des positions, des faits géographiques, sont gardées).
 
-## Voix de la radio (`audio/radio/voices.wav`)
+## Voix de la radio (`audio/radio/<langue>/voices.wav`, cinq langues)
 
-Voix de synthèse produites avec Piper (https://github.com/rhasspy/piper), à partir des modèles français
-`fr-siwis-medium` et `fr-gilles-low`, puis déformées (voir `tools/audio/make_voices.py`). Chaque modèle de voix a sa propre
-licence, liée à son jeu de données d'entraînement : **à vérifier sur la fiche de chaque modèle avant toute diffusion
-commerciale**. Ce contrôle n'a pas été fait.
+Voix de synthèse produites avec Piper (https://github.com/rhasspy/piper, licence MIT), une banque par langue (français, anglais,
+espagnol, russe, allemand), puis déformées pour sonner comme une radio d'avion (voir `tools/audio/make_voices.py`). Chaque banque dit
+les mêmes répliques de `data/radio_script.json`, dans la langue : les nombres sont écrits en toutes lettres par
+`tools/audio/numwords.py`, les textes lus propres à chaque langue sont dans `data/lang/<code>.json` (section `voice`).
+
+Chaque modèle de voix a sa propre licence, liée à son jeu d'entraînement ; la colonne « licence » recopie la fiche du modèle
+(`MODEL_CARD`, version v0.0.2 des voix de Piper). Aucun de ces modèles n'est livré avec le jeu : seules les phrases synthétisées le sont.
+
+| Langue | Modèle Piper | Jeu de données | Licence (fiche du modèle) | Rôles |
+|---|---|---|---|---|
+| fr | `fr-siwis-medium` | SIWIS, université d'Édimbourg (https://datashare.is.ed.ac.uk/handle/10283/2353) | CC BY 4.0 | Lutèce |
+| fr | `fr-gilles-low` | French Single Speaker Speech Dataset (https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset) | CC0 ; affiné à partir de la voix Ryan (voir ci-dessous) | Nocturne 2-1, Tireur |
+| en | `en-us-libritts-high` | LibriTTS (https://www.openslr.org/60/) | CC BY 4.0 | les trois (locuteurs 64, 8 et 216) |
+| es | `es-carlfm-x-low` | https://github.com/carlfm01/my-speech-datasets | domaine public | les trois |
+| ru | `ru-irinia-medium` | RHVoice, voix Irina (https://github.com/RHVoice/RHVoice) | « GPLv2 » | les trois |
+| de | `de-eva_k-x-low` | M-AILABS Speech Dataset (https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/) | « voir l'adresse » | Lutèce |
+| de | `de-thorsten-low` | Thorsten-Voice (https://github.com/thorstenMueller/Thorsten-Voice) | CC0 ; affiné à partir de la voix Ryan (voir ci-dessous) | Nocturne 2-1, Tireur |
+
+Attributions demandées par les licences CC BY 4.0 : « The SIWIS French Speech Synthesis Database », université d'Édimbourg (Honnet,
+Lazaridis, Garner, Yamagishi) ; « LibriTTS », Zen et al. (2019), d'après les enregistrements du projet LibriVox.
+
+**Points à vérifier avant toute diffusion commerciale** (ce contrôle ne peut pas être fait par le dépôt lui-même) :
+
+- **Voix russe.** La fiche de `ru-irinia-medium` annonce « GPLv2 » pour un enregistrement du projet RHVoice, dont les voix n'ont pas
+  toutes la même licence : la licence réelle des enregistrements de la voix Irina n'a pas été confirmée. Sans confirmation que
+  l'usage commercial est permis, refaire la banque russe avec une autre voix (`tools/audio/make_voices.py --lang ru`) avant
+  de la diffuser.
+- **Voix affinées à partir de Ryan.** `fr-gilles-low` et `de-thorsten-low` sont des modèles affinés à partir du modèle `en-us-ryan-low`,
+  lui-même entraîné sur RyanSpeech (CC BY-NC-SA 4.0, usage non commercial). Les jeux d'affinage sont en CC0, mais les poids de départ
+  viennent d'un modèle entraîné sur un jeu non commercial : la question de savoir si cela touche les phrases synthétisées n'est pas tranchée ici.
+- **Voix allemande féminine.** La fiche de `de-eva_k-x-low` renvoie à la page du jeu M-AILABS pour la licence : à relire.
+
+Les trois autres voix (SIWIS, LibriTTS, carlfm) sont entraînées « de zéro » sur des jeux de données en CC BY 4.0 ou dans le domaine public.
 
 ## Sons des armes (`audio/sfx/`)
 

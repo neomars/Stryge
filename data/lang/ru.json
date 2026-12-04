@@ -305,6 +305,7 @@
   "cette aide": "эта справка",
   "ÉCHAP / P": "ESC / P",
   "pause": "пауза",
+  "en pause : quitter la partie en cours": "на паузе: выйти из текущей игры",
   "CLIC DROIT / E": "ПКМ / E",
   "désigner un infecté au laser · relâcher": "подсветить заражённого лазером · отпустить",
   "appuis sur la visée : barrage · drone · leurre · largage": "поддержка на точку прицеливания: заградогонь · дрон · приманка · сброс",
@@ -327,6 +328,7 @@
   "Échap ou P pour reprendre": "Esc или P — продолжить",
   "T : taille du texte (%s)": "T: размер текста (%s)",
   "Entrée : mettre fin à la patrouille (le score est conservé)": "Enter: завершить патруль (счёт сохраняется)",
+  "Q : quitter la partie en cours (rien n'est enregistré)": "Q: выйти из текущей игры (ничего не сохраняется)",
   "SCORE %s": "СЧЁТ %s",
   "SÉRIE %d   ×%d": "СЕРИЯ %d   ×%d",
   "NORMAL": "ОБЫЧНЫЙ",
@@ -1274,5 +1276,29 @@
   "Encore %d étoile pour ouvrir %s.": ["Ещё %d звезда, чтобы открыть %s.", "Ещё %d звезды, чтобы открыть %s.", "Ещё %d звёзд, чтобы открыть %s."],
   "Prochain secteur : %s, encore %d étoile.": ["Следующий сектор: %s, ещё %d звезда.", "Следующий сектор: %s, ещё %d звезды.", "Следующий сектор: %s, ещё %d звёзд."],
   "%d amélioration à votre portée à l'atelier.": ["%d улучшение вам по средствам в мастерской.", "%d улучшения вам по средствам в мастерской.", "%d улучшений вам по средствам в мастерской."]
+ },
+ "voice": {
+  "pron": {},
+  "tts": {
+   "Demande de barrage de cent cinq.": "Запрашиваю заградительный огонь сто пять миллиметров.",
+   "Lutèce, ici Nocturne deux un.": "Лютеция, это Ноктюрн два-один.",
+   "Tireur, le vingt-cinq ne suffira pas.": "Стрелок, двадцати пяти миллиметров не хватит.",
+   "Tireur, prenez le cent cinq.": "Стрелок, берите сто пять миллиметров.",
+   "Nocturne deux un, ici Lutèce.": "Ноктюрн два-один, это Лютеция.",
+   "Je passe au cent cinq.": "Перехожу на сто пять миллиметров.",
+   "Je prends le cent cinq.": "Беру сто пять миллиметров.",
+   "{v} de votre visée.": "{v} от вашей точки прицеливания.",
+   "à {w} mètres.": "Дальность {w} метров.",
+   "{w} environ.": "Примерно {w}.",
+   "un seul infecté.": "Всего один заражённый.",
+   "{w} civils sous les décombres.": "Под завалами гражданских: {w}.",
+   "un civil sous les décombres.": "Под завалами один гражданский.",
+   "{w} secondes.": "{w} секунд.",
+   "Tenez {w} secondes.": "Держитесь {w} секунд.",
+   "Sauvez {w} civils.": "Спасите гражданских: {w}.",
+   "Neutralisez {w} infectés.": "Нейтрализуйте заражённых: {w}.",
+   "Groupe de {w} infectés.": "Группа заражённых: {w}.",
+   "Vague {w}.": "Волна номер {w}."
+  }
  }
 }

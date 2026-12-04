@@ -482,6 +482,18 @@ func reload_for_loadout() -> void:
 	get_tree().reload_current_scene()
 
 
+## Pause, touche Q : on quitte la partie en cours. Rien n'est enregistré (ni gains, ni étoiles, ni records, ni série du défi du jour) :
+## on retrouve le briefing du même secteur, dans le même mode, avec la même difficulté et les mêmes mutateurs. Hors pause : sans effet.
+## (Nuit blanche : Entrée, elle, met fin à la patrouille en gardant le score.)
+func quit_mission() -> void:
+	if state != "paused":
+		return
+	_remember_session()
+	ctx.profile.save()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().reload_current_scene()
+
+
 func replay() -> void:
 	if ctx.mode == "daily" and Daily.today() != str(session.get("date", "")) and not args.has("daily"):
 		start_daily()                      # minuit est passé : le défi à rejouer est celui d'aujourd'hui
@@ -600,6 +612,11 @@ func _input(event: InputEvent) -> void:
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				_toggle_designator()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_Q and state == "paused":
+			# la lettre Q du clavier, où qu'elle soit (en AZERTY elle occupe la place du A de QWERTY : pas la position physique, qui
+			# sert aux autres touches de jeu) ; hors de la pause, la touche reste à son usage habituel (la visée à gauche en AZERTY)
+			quit_mission()
+			return
 		match event.physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER:
 				if state == "briefing":

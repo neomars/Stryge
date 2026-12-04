@@ -10,6 +10,8 @@ extends RefCounted
 ##
 ## Imprime « EXPORT_CHECK_OK » et rend le code 0 si tout est présent ; sinon liste les manques et rend le code 1.
 
+const Lang := preload("res://scripts/core/lang.gd")
+
 const REQUIRED_JSON := [
 	"res://data/weapons.json", "res://data/scoring.json", "res://data/campaign.json", "res://data/difficulty.json",
 	"res://data/modes.json", "res://data/radio_script.json", "res://data/progression.json", "res://data/upgrades.json",
@@ -19,13 +21,14 @@ const REQUIRED_JSON := [
 	"res://data/mission_04.json", "res://data/mission_05.json",
 	"res://data/cities/quartier_latin.json", "res://data/cities/montmartre.json", "res://data/cities/halles.json",
 	"res://data/cities/defense.json", "res://data/cities/stade.json",
-	"res://audio/sfx/sfx.json", "res://audio/radio/voices.json",
+	"res://audio/sfx/sfx.json",
 	"res://data/lang/schema.json", "res://data/lang/en.json", "res://data/lang/es.json", "res://data/lang/ru.json", "res://data/lang/de.json",
 ]
-## Tables de traduction (data/lang/<code>.json) : chacune doit contenir au moins ce nombre de textes (1 194 à ce jour).
+## Tables de traduction (data/lang/<code>.json) : chacune doit contenir au moins ce nombre de textes (1 274 à ce jour).
 const LANG_CODES := ["en", "es", "ru", "de"]
 const MIN_LANG_TEXTS := 1000
-const REQUIRED_WAV := ["res://audio/radio/voices.wav"]
+## Banques de voix de la radio : une par langue du jeu (audio/radio/<code>/voices.json et voices.wav, mono 8 bits à 8 kHz).
+const MIN_VOICE_CLIPS := 400
 const SFX_DIR := "res://audio/sfx"
 const MIN_SFX := 20
 const REQUIRED_RES := [
@@ -57,8 +60,19 @@ static func run(report_path: String = "") -> int:
 		checked += 1
 
 	var wavs: Array[String] = []
-	for w_path in REQUIRED_WAV:
-		wavs.append(w_path)
+	for c in Lang.CODES:
+		var vj := Lang.voice_dir(c) + "voices.json"
+		var vd = JSON.parse_string(FileAccess.get_file_as_string(vj)) if FileAccess.file_exists(vj) else null
+		var clips = (vd as Dictionary).get("clips") if vd is Dictionary else null
+		if not (clips is Dictionary) or (clips as Dictionary).size() < MIN_VOICE_CLIPS:
+			problems.append("banque de voix vide ou incomplète : " + vj)
+		checked += 1
+		var vw := Lang.voice_dir(c) + "voices.wav"
+		wavs.append(vw)
+		if FileAccess.file_exists(vw):
+			var bank: AudioStreamWAV = AudioStreamWAV.load_from_file(vw)
+			if bank != null and (bank.format != AudioStreamWAV.FORMAT_8_BITS or bank.stereo or bank.mix_rate != 8000):
+				problems.append("banque de voix à mauvais format (mono 8 bits, 8 kHz attendus) : " + vw)
 	var da := DirAccess.open(SFX_DIR)
 	if da == null:
 		problems.append("dossier absent : " + SFX_DIR)

@@ -1,16 +1,17 @@
 extends RefCounted
 ## Échanges radio : station directrice (Lutèce), radio de l'avion (Nocturne 2-1) et Tireur.
 ##
-## Les répliques viennent de data/radio_script.json ; les voix de la banque audio/radio/voices.wav (générée par
-## tools/audio/make_voices.py). Une réplique = quelques phrases courtes mises bout à bout (nombre, direction, distance
-## prononcés par des phrases enregistrées à part), encadrées de clics d'émission / réception, avec un fond de
-## radio propre à chaque canal. Le journal radio du HUD affiche chaque réplique au moment où elle est dite.
+## Les répliques viennent de data/radio_script.json ; les voix, de la banque de la langue en cours, audio/radio/<langue>/voices.wav
+## (générée par tools/audio/make_voices.py : une banque par langue, mêmes clés, WAV mono 8 bits à 8 kHz). Une réplique = quelques
+## phrases courtes mises bout à bout (nombre, direction, distance prononcés par des phrases enregistrées à part), encadrées de clics
+## d'émission / réception, avec un fond de radio propre à chaque canal. Le journal radio du HUD affiche chaque réplique au moment où
+## elle est dite, dans la langue du joueur.
 ##
 ## La file d'attente gère les priorités : une alerte grave interrompt la suite d'un échange anodin, les messages
 ## trop vieux sont abandonnés (ce qui n'est plus d'actualité n'est pas dit). La cadence est celle du temps réel :
 ## la durée d'une réplique est celle du son, jamais celle de la simulation.
 ##
-## Sans banque de voix (fichiers absents) ou sans carte son, le déroulement est le même, simplement muet et
+## Sans banque de voix (fichiers absents pour la langue) ou sans carte son, le déroulement est le même, simplement muet et
 ## cadencé sur la longueur du texte : le journal radio reste cohérent.
 
 class Exchange:
@@ -27,7 +28,7 @@ enum S { IDLE, LINE, GAP }
 
 const Lang := preload("res://scripts/core/lang.gd")
 
-const RATE := 8000
+const RATE := 8000                  # échantillons par seconde ; un échantillon = un octet (PCM 8 bits signé)
 const PTT_LEAD_S := 0.02
 const PTT_TAIL_S := 0.04
 const BED_DB := -14.0
@@ -84,7 +85,7 @@ func setup(p_ctx, host: Node, sfx: Dictionary) -> void:
 		for k in ["on", "off"]:
 			var name := "ptt_%s_%s" % [who, k]
 			if sfx.has(name):
-				_ptt[name] = (sfx[name] as AudioStreamWAV).data
+				_ptt[name] = _to8((sfx[name] as AudioStreamWAV).data)
 		if sfx.has("static_" + who):
 			_beds[who] = sfx["static_" + who]
 	_voice = AudioStreamPlayer.new()
@@ -106,14 +107,13 @@ func _read_json(path: String) -> Dictionary:
 
 
 func _load_bank() -> void:
-	if not Lang.has_voices():
-		return                              # voix enregistrées en français seulement : ailleurs, la radio n'a que son texte
-	var meta := _read_json("res://audio/radio/voices.json")
-	if meta.is_empty() or not FileAccess.file_exists("res://audio/radio/voices.wav"):
-		return
-	var w: AudioStreamWAV = AudioStreamWAV.load_from_file("res://audio/radio/voices.wav")
-	if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS or w.stereo:
-		push_warning("Radio : banque de voix illisible (attendu : WAV mono 16 bits).")
+	var dir := Lang.voice_dir()
+	var meta := _read_json(dir + "voices.json")
+	if meta.is_empty() or not FileAccess.file_exists(dir + "voices.wav"):
+		return                              # pas de banque pour cette langue : la radio n'a que son texte
+	var w: AudioStreamWAV = AudioStreamWAV.load_from_file(dir + "voices.wav")
+	if w == null or w.format != AudioStreamWAV.FORMAT_8_BITS or w.stereo or w.mix_rate != RATE:
+		push_warning("Radio : banque de voix illisible (attendu : WAV mono 8 bits, %d Hz)." % RATE)
 		return
 	_bank = w.data
 	_clips = meta.get("clips", {})
@@ -190,8 +190,8 @@ func _build_line(line: Dictionary, params: Dictionary, ev: Dictionary) -> Dictio
 			if not first:
 				pcm.append_array(_silence(_gap_s))
 			var c: Array = _clips[r[0]]
-			var s := int(c[0]) * 2
-			pcm.append_array(_bank.slice(s, s + int(c[1]) * 2))
+			var s := int(c[0])
+			pcm.append_array(_bank.slice(s, s + int(c[1])))
 			any_audio = true
 			first = false
 	if any_audio:
@@ -204,7 +204,7 @@ func _build_line(line: Dictionary, params: Dictionary, ev: Dictionary) -> Dictio
 			kind = "alert"
 		elif bool(ev.get("good", false)):
 			kind = "good"
-	var dur := float(pcm.size()) / 2.0 / float(RATE) if any_audio else 0.9 + 0.055 * float(text.length())
+	var dur := float(pcm.size()) / float(RATE) if any_audio else 0.9 + 0.055 * float(text.length())
 	return {"who": who, "label": str(spk.get("label", who)), "text": text, "kind": kind,
 			"pcm": pcm if any_audio else PackedByteArray(), "dur": dur, "has_audio": any_audio}
 
@@ -254,8 +254,21 @@ static func _join(parts: Array) -> String:
 
 static func _silence(sec: float) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(int(sec * float(RATE)) * 2)
+	b.resize(int(sec * float(RATE)))        # 8 bits signé : le silence est fait d'octets nuls
 	return b
+
+
+## PCM 16 bits (petit-boutisme) -> PCM 8 bits signé, arrondi : les clics d'émission des effets sonores sont en 16 bits.
+static func _to8(pcm16: PackedByteArray) -> PackedByteArray:
+	var n := pcm16.size() / 2
+	var out := PackedByteArray()
+	out.resize(n)
+	for i in n:
+		var v := pcm16[2 * i] | (pcm16[2 * i + 1] << 8)
+		if v >= 32768:
+			v -= 65536
+		out[i] = clampi((v + 128) >> 8, -127, 127) & 0xFF
+	return out
 
 
 # ---------------------------------------------------------------- déroulement
@@ -308,7 +321,7 @@ func _start_line() -> void:
 		print("[radio] %7.2f s  %s : %s  (%.1f s%s)" % [_clock, ln["label"], ln["text"], _line_dur, "" if _line_audio else ", muet"])
 	if _line_audio:
 		var w := AudioStreamWAV.new()
-		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.format = AudioStreamWAV.FORMAT_8_BITS
 		w.mix_rate = RATE
 		w.stereo = false
 		w.data = ln["pcm"]

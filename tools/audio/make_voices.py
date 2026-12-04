@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
-"""Banque de voix radio de Stryge : synthèse vocale française + effets « radio d'avion ».
+"""Banques de voix radio de Stryge : synthèse vocale + effets « radio d'avion », une banque par langue (fr, en, es, ru, de).
 
-Usage :  python3 tools/audio/make_voices.py [--models DOSSIER] [--out audio/radio] [--check DOSSIER_DE_CONTROLE] [--reuse]
+Usage :  python3 tools/audio/make_voices.py [--lang fr,en,es,ru,de] [--models DOSSIER] [--out audio/radio]
+                                            [--check DOSSIER_DE_CONTROLE] [--reuse] [--only TEXTE]
 
---reuse : la synthèse étant déterministe (une phrase donne toujours le même son), on peut ne synthétiser que les phrases
-absentes de la banque déjà présente dans --out. À éviter après un changement de voix, de profils d'effets ou de réglages.
+--redo CLÉ : avec --reuse, refait cette phrase (clé exacte, par exemple « base|Beau tir. ») ; répétable.
+--reuse : la synthèse étant déterministe (une phrase donne toujours le même son), on ne synthétise que les phrases absentes de
+la banque déjà présente dans <out>/<langue>/ ou dont le texte lu a changé. À éviter après un changement de voix, de profils
+d'effets ou de réglages. Sans rien à synthétiser, les modèles Piper ne sont même pas chargés (utile pour reconvertir une banque).
 
 1. lit data/radio_script.json (toutes les répliques des trois intervenants : station directrice « Lutèce »,
    radio de l'avion « Nocturne 2-1 », « Tireur ») et en déduit la liste des phrases courtes (« atomes »),
-   y compris les valeurs de distance, de direction et d'effectif ;
-2. synthétise chaque atome avec Piper (voix françaises « siwis » CC-BY 4.0 et « gilles » CC0, téléchargées au besoin),
-   de façon déterministe ; sur les phrases très courtes, Piper ajoute parfois un silence puis un marmonnement parasite :
-   on essaie plusieurs prises, on garde la première dont la durée de parole est plausible et on coupe tout ce qui suit ;
+   y compris les valeurs de distance, de direction et d'effectif. Les clés d'une banque sont toujours celles du texte français
+   (« base|Nouveau groupe d'infectés. ») : une même clé désigne la même phrase dans les cinq banques. Le texte lu vient du script
+   en français ; dans les autres langues, des tables data/lang/<code>.json : traduction du texte affiché, sauf entrée dans
+   « voice.tts » (texte lu écrit à la main : nombres en lettres, gabarits des nombres) ; « voice.pron » corrige la prononciation
+   des noms propres (« Lutèce »). Les nombres sont lus en toutes lettres par tools/audio/numwords.py ;
+2. synthétise chaque atome avec Piper (modèles de voix par langue, téléchargés au besoin, voir LANGS), de façon déterministe ; sur les
+   phrases très courtes, Piper ajoute parfois un silence puis un marmonnement parasite : on essaie plusieurs prises, on garde la
+   première dont la durée de parole est plausible et on coupe tout ce qui suit ;
 3. rend les voix NON NATURELLES, comme sur une radio tactique chiffrée : changement de hauteur, vocodeur robotique,
    bande étroite, résonance de masque ou de haut-parleur, compression et saturation, peigne numérique, quantification,
    souffle, micro-coupures et craquements ;
-4. écrit audio/radio/voices.wav (PCM 16 bits, 8 kHz) et audio/radio/voices.json (index clé -> [début, longueur]).
+4. écrit audio/radio/<langue>/voices.wav (PCM 8 bits, 8 kHz, mono) et voices.json (clé -> [début, longueur] en échantillons, plus le
+   texte lu de chaque phrase). L'effet radio ajoute déjà un bruit de fond supérieur au bruit de quantification de 8 bits : le
+   fichier est deux fois plus petit qu'en 16 bits sans perte audible.
 Le jeu assemble les phrases à l'exécution (scripts/core/radio.gd), sans jamais relire de fichier par phrase.
 """
 import argparse
@@ -33,12 +42,38 @@ import numpy as np
 from scipy import signal
 
 import dsp
+from numwords import WORDS, fr_words  # noqa: F401 (réexportés pour les scripts de mise au point)
+from radio_text import SLOT_FORMS, Texts, collect_atoms, slot_values  # noqa: F401
 
 RELEASE = "https://github.com/rhasspy/piper/releases/download/v0.0.2/"
-MODELS = {"siwis": "fr-siwis-medium", "gilles": "fr-gilles-low"}
 SR_WORK = 16000     # cadence interne de traitement
 SR_OUT = 8000       # cadence de la banque (bande téléphonique)
 TARGET_DB = -19.0   # niveau RMS actif de chaque phrase (le jeu règle ensuite le niveau de bus)
+
+# Langues du jeu et voix de chacune. « models » : clé de voix -> modèle Piper de la version v0.0.2 (modèle .onnx + .onnx.json, dans
+# <models>/voice-<nom>/). « speakers » : pour chaque intervenant du script, la voix (clé de « models »), le locuteur (modèles à plusieurs
+# voix), le changement de hauteur en demi-tons et le débit (>1 : plus vif). Le français prend ses réglages dans data/radio_script.json.
+# « plausible » : durée de parole plausible d'une phrase de n phonèmes, de lo*n à hi*n + c secondes (mesurée sur la banque de la langue ;
+# elle sert à repérer les prises ratées de Piper).
+LANGS = {
+    "fr": dict(models={"siwis": "fr-siwis-medium", "gilles": "fr-gilles-low"}, speakers=None, plausible=(0.045, 0.135, 0.15)),
+    "en": dict(models={"libri": "en-us-libritts-high"}, plausible=(0.035, 0.11, 0.15),
+               speakers={"base": dict(voice="libri", speaker_id=64, pitch_st=-1.0, rate=1.0),
+                         "avion": dict(voice="libri", speaker_id=8, pitch_st=0.0, rate=1.0),
+                         "tireur": dict(voice="libri", speaker_id=216, pitch_st=-3.0, rate=0.97)}),
+    "es": dict(models={"carlfm": "es-carlfm-x-low"}, plausible=(0.040, 0.12, 0.15),
+               speakers={"base": dict(voice="carlfm", pitch_st=2.0, rate=0.9),
+                         "avion": dict(voice="carlfm", pitch_st=0.0, rate=1.12),
+                         "tireur": dict(voice="carlfm", pitch_st=-3.8, rate=1.06)}),
+    "ru": dict(models={"irina": "ru-irinia-medium"}, plausible=(0.045, 0.135, 0.15),
+               speakers={"base": dict(voice="irina", pitch_st=-1.0, rate=1.1),
+                         "avion": dict(voice="irina", pitch_st=-7.0, rate=1.1),
+                         "tireur": dict(voice="irina", pitch_st=-10.0, rate=1.05)}),
+    "de": dict(models={"eva": "de-eva_k-x-low", "thorsten": "de-thorsten-low"}, plausible=(0.040, 0.14, 0.30),
+               speakers={"base": dict(voice="eva", pitch_st=-1.0, rate=1.12),
+                         "avion": dict(voice="thorsten", pitch_st=0.0, rate=1.12),
+                         "tireur": dict(voice="thorsten", pitch_st=-3.8, rate=1.06)}),
+}
 
 # Caractère de chaque radio. Valeurs choisies pour garder la voix compréhensible tout en la rendant « pas normale ».
 PROFILES = {
@@ -52,75 +87,6 @@ PROFILES = {
     "tireur": dict(f0=82.0, wet=0.32, bands=22, hp=220, lp=2500, peak=(650, 8.0, 1.1), comp=(-30.0, 5.0), drive=3.0, asym=0.15,
                    comb=(0.0007, 0.38), ring=(61.0, 0.20), wow=None, bits=8, snr=24.0, drop=0.12, crackle=0.5),
 }
-
-
-# ================================================================ nombres en toutes lettres
-
-_U = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
-      "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"]
-_T = {2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante"}
-
-
-def fr_words(n):
-    """Entier 0..9999 en français (orthographe soignée ; seule la prononciation compte pour la synthèse)."""
-    if n < 20:
-        return _U[n]
-    if n < 70:
-        t, u = divmod(n, 10)
-        if u == 0:
-            return _T[t]
-        return _T[t] + (" et un" if u == 1 else "-" + _U[u])
-    if n < 80:
-        return "soixante" + (" et " if n == 71 else "-") + _U[n - 60]
-    if n < 100:
-        r = n - 80
-        return "quatre-vingts" if r == 0 else "quatre-vingt-" + _U[r]
-    if n < 1000:
-        c, r = divmod(n, 100)
-        head = "cent" if c == 1 else _U[c] + " cent" + ("s" if r == 0 else "")
-        return head if r == 0 else head + " " + fr_words(r)
-    m, r = divmod(n, 1000)
-    head = "mille" if m == 1 else fr_words(m) + " mille"
-    return head if r == 0 else head + " " + fr_words(r)
-
-
-# ================================================================ script -> atomes
-
-def slot_values(sl):
-    if "values" in sl:
-        return list(range(len(sl["values"])))
-    lo, hi, st = sl["range"]
-    return list(range(lo, hi + 1, st))
-
-
-def slot_texts(name, sl, val):
-    """(texte lu, texte affiché) pour la valeur val d'un slot."""
-    if "values" in sl:
-        v = sl["values"][val]
-        return sl["tts"].replace("{v}", v), sl["text"].replace("{v}", v)
-    if val == 1 and "one" in sl:
-        return sl["one"]["tts"], sl["one"]["text"]
-    return sl["tts"].replace("{w}", fr_words(val)), sl["text"].replace("{v}", str(val))
-
-
-def collect_atoms(script):
-    """Dictionnaire clé -> (intervenant, texte lu). Les clés sont celles que scripts/core/radio.gd reconstruit."""
-    atoms = {}
-    for ev in script["events"].values():
-        for variant in ev["variants"]:
-            for line in variant:
-                who = line["who"]
-                for a in line["say"]:
-                    m = re.fullmatch(r"\{(\w+)\}", a)
-                    if m:
-                        name = m.group(1)
-                        sl = script["slots"][name]
-                        for val in slot_values(sl):
-                            atoms[f"{who}|{{{name}}}={val}"] = (who, slot_texts(name, sl, val)[0])
-                    else:
-                        tts = a.split("|")[0]
-                        atoms[f"{who}|{tts}"] = (who, tts)
-    return atoms
 
 
 # ================================================================ synthèse Piper
@@ -141,21 +107,58 @@ def find_model(models_dir, name):
     return models_dir / f"voice-{name}" / f"{name}.onnx"
 
 
-class Synth:
-    def __init__(self, models_dir):
-        from piper import PiperVoice, SynthesisConfig
-        self.SynthesisConfig = SynthesisConfig
-        self.voices = {}
-        for key, name in MODELS.items():
-            onnx = find_model(models_dir, name)
-            self.voices[key] = PiperVoice.load(str(onnx), config_path=str(onnx) + ".json")
+def _recompose_phonemes(voice):
+    """eSpeak rend le « ç » de « ich » en deux caractères (c + cédille combinante U+0327) ; les modèles allemands ne connaissent que le
+    caractère composé (« Missing phoneme from id map » : la cédille était perdue et « ich » devenait « ik »). On recompose."""
+    idmap = voice.config.phoneme_id_map
+    raw = voice.phonemize
 
-    def say(self, voice, text, length_scale, seed, noise_scale=0.40):
+    def phonemize(text):
+        out = []
+        for sentence in raw(text):
+            fixed = []
+            for ph in sentence:
+                if fixed and ph not in idmap and unicodedata.combining(ph[0]):
+                    whole = unicodedata.normalize("NFC", fixed[-1] + ph)
+                    if len(whole) == 1 and whole in idmap:
+                        fixed[-1] = whole
+                        continue
+                fixed.append(ph)
+            out.append(fixed)
+        return out
+
+    voice.phonemize = phonemize
+
+
+class Synth:
+    """Voix Piper d'une langue (« models » de LANGS), chargées à la première phrase à synthétiser."""
+
+    def __init__(self, models_dir, models):
+        self.dir = models_dir
+        self.names = models
+        self.voices = {}
+        self.SynthesisConfig = None
+
+    def _voice(self, key):
+        if key not in self.voices:
+            try:
+                from piper_tts import PiperVoice, SynthesisConfig
+            except ImportError:
+                from piper import PiperVoice, SynthesisConfig
+            self.SynthesisConfig = SynthesisConfig
+            onnx = find_model(self.dir, self.names[key])
+            voice = PiperVoice.load(str(onnx), config_path=str(onnx) + ".json")
+            _recompose_phonemes(voice)
+            self.voices[key] = voice
+        return self.voices[key]
+
+    def say(self, voice, text, length_scale, seed, noise_scale=0.40, speaker_id=None):
+        v = self._voice(voice)
         np.random.seed(seed)
         # noise_w_scale = 0 : durées déterministes (sinon les mots très courts partent parfois en marmonnement interminable)
-        cfg = self.SynthesisConfig(length_scale=length_scale, noise_scale=noise_scale, noise_w_scale=0.0)
+        cfg = self.SynthesisConfig(length_scale=length_scale, noise_scale=noise_scale, noise_w_scale=0.0, speaker_id=speaker_id)
         parts, sr = [], None
-        for ch in self.voices[voice].synthesize(text, syn_config=cfg):
+        for ch in v.synthesize(text, syn_config=cfg):
             parts.append(ch.audio_float_array)
             parts.append(np.zeros(int(0.12 * ch.sample_rate)))
             sr = ch.sample_rate
@@ -165,7 +168,7 @@ class Synth:
     def n_phonemes(self, voice, text):
         """Nombre de phonèmes (sans accents toniques ni ponctuation) : sert à juger si une durée est plausible."""
         n = 0
-        for sentence in self.voices[voice].phonemize(text):
+        for sentence in self._voice(voice).phonemize(text):
             for p in "".join(sentence):
                 if unicodedata.category(p).startswith("L") and p not in "ˈˌː":
                     n += 1
@@ -288,15 +291,23 @@ def active_runs(x, sr, floor_db=-34.0, frame=0.010):
     return runs, fr
 
 
-def speech_bounds(x, sr, gap_ok, pre=0.020, post=0.050):
+LONG_GAP_S = 1.4    # pause la plus longue qu'un modèle fait à une virgule, un deux-points... (0,9 s pour la voix russe)
+
+
+def speech_bounds(x, sr, gap_ok, n_long=0, pre=0.020, post=0.050):
     """Début et fin (indices) de la phrase parlée, mesurés sur la voix propre : on suit les plages actives tant que le
-    silence qui les sépare reste <= gap_ok ; ce qui vient après (silence, puis marmonnement parasite que Piper ajoute
-    parfois derrière un mot isolé) est écarté."""
+    silence qui les sépare reste <= gap_ok, sauf n_long pauses (la ponctuation du texte : virgule, deux-points...) qui peuvent durer
+    jusqu'à LONG_GAP_S ; ce qui vient après (silence, puis marmonnement parasite que Piper ajoute parfois derrière un mot isolé)
+    est écarté."""
     runs, fr = active_runs(x, sr)
     first, last = runs[0]
+    longs = 0
     for a, b in runs[1:]:
-        if (a - last) * fr / sr > gap_ok:
-            break
+        gap = (a - last) * fr / sr
+        if gap > gap_ok:
+            if longs >= n_long or gap > LONG_GAP_S:
+                break
+            longs += 1
         last = b
     return max(int(first * fr - pre * sr), 0), min(int(last * fr + post * sr), len(x))
 
@@ -307,40 +318,43 @@ VARIANTS = [(1.00, 0.40, None), (1.00, 0.40, " !"), (1.12, 0.40, " !"), (0.90, 0
 MARGINS_S = 0.070   # pre + post de speech_bounds
 
 
-def plausible_speech(nph):
-    """Durée (s) plausible de la parole pour nph phonèmes : mesurée sur la banque, médiane 0,085 s/phonème, p90 0,106."""
-    return 0.045 * nph, 0.135 * nph + 0.15
+def plausible_speech(nph, k):
+    """Durée (s) plausible de la parole pour nph phonèmes : k = (lo, hi, c), mesuré sur la banque de la langue (français : médiane
+    0,085 s/phonème, p90 0,106)."""
+    return k[0] * nph, k[1] * nph + k[2]
 
 
-def clean_take(synth, voice, text, base_ls, f, seed):
+def clean_take(synth, spk, text, base_ls, f, seed, k):
     """Synthétise un texte, en cherchant pour les phrases courtes une prise sans défaut. Retourne
-    (voix propre 16 kHz, début, fin, numéro de prise, plausible, durée de parole écartée en s)."""
+    (voix propre 16 kHz, début, fin, numéro de prise, plausible, durée de parole écartée en s, nombre de phonèmes)."""
+    voice, sid = spk["voice"], spk.get("speaker_id")
     nph = synth.n_phonemes(voice, text)
     short = nph <= 12
-    gap_ok = (0.70 if "," in text else 0.25) if short else (0.80 if "," in text else 0.50)
-    lo, hi = plausible_speech(nph)
+    gap_ok = 0.25 if short else 0.50
+    n_long = len(re.findall(r"[,:;—–]|\.\.\.|…", text.rstrip(".!?…")))        # pauses de ponctuation à l'intérieur de la phrase
+    lo, hi = plausible_speech(nph, k)
     target = (lo * hi) ** 0.5
     best, tried = None, set()
-    for k, (lsm, ns, punct) in enumerate(VARIANTS if short else VARIANTS[:1]):
+    for take, (lsm, ns, punct) in enumerate(VARIANTS):
         t = text if punct is None else text.rstrip(".!?…") + punct
         if (t, lsm, ns) in tried:
             continue
         tried.add((t, lsm, ns))
-        raw, sr = synth.say(voice, t, base_ls * lsm, seed, ns)
+        raw, sr = synth.say(voice, t, base_ls * lsm, seed, ns, sid)
         x16 = dsp.resample(raw, sr * f, SR_WORK)
-        a, b = speech_bounds(dsp.hp(x16, 110, SR_WORK, 2), SR_WORK, gap_ok)
+        a, b = speech_bounds(dsp.hp(x16, 110, SR_WORK, 2), SR_WORK, gap_ok, n_long)
         dur = (b - a) / SR_WORK - MARGINS_S
         runs, fr = active_runs(dsp.hp(x16, 110, SR_WORK, 2), SR_WORK)
         spare = sum(r1 - r0 for r0, r1 in runs if r0 * fr >= b) * fr / SR_WORK
         if lo <= dur <= hi:
-            return x16, a, b, k, True, spare
+            return x16, a, b, take, True, spare, nph
         off = abs(np.log(max(dur, 1e-3) / target))
         if best is None or off < best[0]:
-            best = (off, x16, a, b, k, dur, spare)
-    off, x16, a, b, k, dur, spare = best
+            best = (off, x16, a, b, take, dur, spare)
+    off, x16, a, b, take, dur, spare = best
     if dur > hi:                                   # aucune prise plausible : on coupe à la durée maximale
         b = min(a + int((hi + MARGINS_S) * SR_WORK), b)
-    return x16, a, b, k, False, spare
+    return x16, a, b, take, False, spare, nph
 
 
 def tighten(x, sr, max_pause=0.24, floor_db=-34.0):
@@ -393,41 +407,41 @@ def intel_proxy(ref, test, sr=SR_OUT):
 
 # ================================================================ programme principal
 
-def main():
-    root = Path(__file__).resolve().parents[2]
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--script", default=str(root / "data" / "radio_script.json"))
-    ap.add_argument("--out", default=str(root / "audio" / "radio"))
-    ap.add_argument("--models", default=os.environ.get("PIPER_MODELS", str(root / "tools" / "audio" / "models")))
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--only", default="", help="ne traiter que les atomes contenant ce texte (mise au point)")
-    ap.add_argument("--reuse", action="store_true", help="réutiliser les phrases déjà présentes dans la banque de sortie")
-    ap.add_argument("--check", default="", help="dossier de contrôle (spectrogrammes, indicateurs)")
-    a = ap.parse_args()
+def read_bank(out):
+    """Banque existante de <out> : (échantillons en flottants, index complet) ou None."""
+    if not (out / "voices.json").exists() or not (out / "voices.wav").exists():
+        return None
+    x, _ = dsp.read_wav(out / "voices.wav")
+    return x, json.loads((out / "voices.json").read_text(encoding="utf-8"))
 
-    script = json.loads(Path(a.script).read_text(encoding="utf-8"))
-    atoms = collect_atoms(script)
+
+def build_language(code, a, root, script):
+    lg = LANGS[code]
+    tx = Texts(code, root)
+    atoms = collect_atoms(script, tx)
     if a.only:
         atoms = {k: v for k, v in atoms.items() if a.only in k}
-    print(f"{len(atoms)} phrases à synthétiser", flush=True)
-    synth = Synth(Path(a.models))
-    spk = script["speakers"]
+    spk = script["speakers"] if lg["speakers"] is None else lg["speakers"]
+    synth = Synth(Path(a.models), lg["models"])
+    out = Path(a.out) / (code + (".only" if a.only else ""))       # --only : jamais par-dessus la vraie banque
+    print(f"[{code}] {len(atoms)} phrases à préparer", flush=True)
 
-    clips = {}
-    clean_ref = {}
-    stats = {}
-    notes = []                                       # prises de remplacement, échecs, parasites écartés
+    clips, clean_ref, stats, notes = {}, {}, {}, []
     pad = int(0.12 * SR_WORK)
     kept = {}
-    if a.reuse and (Path(a.out) / "voices.json").exists():
-        from scipy.io import wavfile
-        sr0, w0 = wavfile.read(str(Path(a.out) / "voices.wav"))
-        idx0 = json.loads((Path(a.out) / "voices.json").read_text(encoding="utf-8"))["clips"]
-        x0 = w0.astype(np.float64) / 32767.0          # même échelle que dsp.write_wav : aller-retour exact
-        for k0, (p0, n0) in idx0.items():
-            if k0 in atoms:
-                kept[k0] = x0[p0:p0 + n0]
-        print(f"{len(kept)} phrases reprises de la banque existante, {len(atoms) - len(kept)} à synthétiser", flush=True)
+    old = read_bank(out) if a.reuse else None
+    if old is not None:
+        x0, meta0 = old
+        spoken0 = meta0.get("spoken", {})
+        speakers0 = meta0.get("speakers", {})
+        for k0, (p0, n0) in meta0["clips"].items():
+            if k0 in atoms and k0 not in a.redo:
+                who0, text0 = atoms[k0]
+                if spoken0.get(k0, text0) == text0 and speakers0.get(who0, spk[who0]) == spk[who0]:
+                    kept[k0] = x0[p0:p0 + n0]
+        print(f"[{code}] {len(kept)} phrases reprises de la banque existante, {len(atoms) - len(kept)} à synthétiser", flush=True)
+    rate_log = {}                                                # intervenant -> [(durée / phonème)] des phrases longues
+    n_fail = n_retake = 0
     for i, key in enumerate(sorted(atoms)):
         if key in kept:
             clips[key] = kept[key]
@@ -436,13 +450,17 @@ def main():
         cfg = spk[who]
         f = 2.0 ** (cfg["pitch_st"] / 12.0)
         seed = zlib.crc32(key.encode("utf-8")) & 0x7FFFFFFF
-        x16, a0, b0, take, ok, spare = clean_take(synth, cfg["voice"], text, f / cfg["rate"], f, seed)
+        x16, a0, b0, take, ok, spare, nph = clean_take(synth, cfg, text, f / cfg["rate"], f, seed, lg["plausible"])
         if not ok:
+            n_fail += 1
             notes.append(f"  ÉCHEC   {key!r} : aucune prise plausible, coupée à la durée maximale")
         elif take > 0:
+            n_retake += 1
             notes.append(f"  prise {take}  {key!r}")
         if spare > 0.25:
             notes.append(f"  écarté {spare:4.1f} s de parasite après {key!r}")
+        if nph > 12:
+            rate_log.setdefault(who, []).append(((b0 - a0) / SR_WORK - MARGINS_S) / nph)
         xc = tighten(dsp.hp(x16, 110, SR_WORK, 2)[a0:b0], SR_WORK)       # voix propre : phrase seule, pauses resserrées
         rng = np.random.default_rng(seed)
         y = process(np.concatenate([np.zeros(pad), xc, np.zeros(pad)]), PROFILES[who], rng,
@@ -455,9 +473,12 @@ def main():
             clean_ref[key] = r8
             stats[key] = (who, intel_proxy(r8, y8), len(y8) / SR_OUT)
         if (i + 1) % 50 == 0:
-            print(f"  {i + 1}/{len(atoms)}", flush=True)
+            print(f"  [{code}] {i + 1}/{len(atoms)}", flush=True)
     if notes:
         print("\n".join(notes))
+    for who, v in sorted(rate_log.items()):
+        print(f"[{code}] {who:7s} débit des phrases longues : médiane {np.median(v):.3f} s/phonème, p90 {np.percentile(v, 90):.3f} (n = {len(v)})")
+    print(f"[{code}] {n_fail} échec(s), {n_retake} prise(s) de remplacement")
 
     # --- banque : toutes les phrases à la suite, avec une garde de silence
     guard = np.zeros(int(0.03 * SR_OUT))
@@ -468,15 +489,35 @@ def main():
         chunks += [clips[key], guard]
         pos += len(clips[key]) + len(guard)
     bank = np.concatenate(chunks)
-    out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    dsp.write_wav(out / "voices.wav", bank, SR_OUT)
-    meta = {"rate": SR_OUT, "gap_s": script.get("gap_s", 0.13), "clips": index}
+    dsp.write_wav8(out / "voices.wav", bank, SR_OUT)
+    meta = {"rate": SR_OUT, "bits": 8, "gap_s": script.get("gap_s", 0.13), "clips": index,
+            "speakers": {who: spk[who] for who in sorted({k.split("|")[0] for k in clips})},
+            "spoken": {k: atoms[k][1] for k in sorted(clips) if k in atoms}}
     (out / "voices.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"banque : {len(index)} phrases, {len(bank) / SR_OUT:.0f} s, {(out / 'voices.wav').stat().st_size / 1e6:.2f} Mo -> {out}")
-
+    print(f"[{code}] banque : {len(index)} phrases, {len(bank) / SR_OUT:.0f} s, {(out / 'voices.wav').stat().st_size / 1e6:.2f} Mo -> {out}")
     if a.check:
-        check(Path(a.check), clips, clean_ref, stats)
+        check(Path(a.check) / code, clips, clean_ref, stats)
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--script", default=str(root / "data" / "radio_script.json"))
+    ap.add_argument("--out", default=str(root / "audio" / "radio"))
+    ap.add_argument("--lang", default=",".join(LANGS), help="langues à produire, séparées par des virgules (défaut : toutes)")
+    ap.add_argument("--models", default=os.environ.get("PIPER_MODELS", str(root / "tools" / "audio" / "models")))
+    ap.add_argument("--only", default="", help="ne traiter que les atomes contenant ce texte (mise au point ; écrit dans <langue>.only)")
+    ap.add_argument("--reuse", action="store_true", help="réutiliser les phrases déjà présentes dans la banque de sortie")
+    ap.add_argument("--redo", action="append", default=[], metavar="CLÉ",
+                    help="avec --reuse : refaire cette phrase (clé exacte, par exemple « base|Beau tir. ») ; option répétable")
+    ap.add_argument("--check", default="", help="dossier de contrôle (spectrogrammes, indicateurs)")
+    a = ap.parse_args()
+    script = json.loads(Path(a.script).read_text(encoding="utf-8"))
+    for code in [c.strip() for c in a.lang.split(",") if c.strip()]:
+        if code not in LANGS:
+            sys.exit(f"langue inconnue : {code} (connues : {', '.join(LANGS)})")
+        build_language(code, a, root, script)
 
 
 def check(chk, clips, clean_ref, stats):

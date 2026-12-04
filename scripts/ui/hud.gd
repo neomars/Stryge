@@ -2064,6 +2064,7 @@ func _draw_help(sz: Vector2) -> void:
 		["T", Lang.t("taille du texte (3 niveaux)")],
 		["H", Lang.t("cette aide")],
 		[Lang.t("ÉCHAP / P"), Lang.t("pause")],
+		["Q", Lang.t("en pause : quitter la partie en cours")],
 	]
 	if ctx.designator != null and ctx.designator.level() > 0:
 		rows.insert(4, [Lang.t("CLIC DROIT / E"), Lang.t("désigner un infecté au laser · relâcher")])
@@ -2139,8 +2140,11 @@ func _draw_pause(sz: Vector2) -> void:
 	_txt(Vector2(0, sz.y * 0.5), Lang.t("PAUSE"), 40, ink_main, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	_txt(Vector2(0, sz.y * 0.5 + _s(36.0)), Lang.t("Échap ou P pour reprendre"), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	_txt(Vector2(0, sz.y * 0.5 + _s(64.0)), Lang.t("T : taille du texte (%s)") % Lang.t(str(TEXT_NAMES[text_level])).to_lower(), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+	var qy := 92.0
 	if ctx.director.endless:
-		_txt(Vector2(0, sz.y * 0.5 + _s(92.0)), Lang.t("Entrée : mettre fin à la patrouille (le score est conservé)"), 16, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_txt(Vector2(0, sz.y * 0.5 + _s(qy)), Lang.t("Entrée : mettre fin à la patrouille (le score est conservé)"), 16, ink_siege, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		qy += 28.0
+	_txt(Vector2(0, sz.y * 0.5 + _s(qy)), Lang.t("Q : quitter la partie en cours (rien n'est enregistré)"), 16, ink_dim, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 
 
 ## Score, série et derniers gains (en haut à droite, sous les compteurs).

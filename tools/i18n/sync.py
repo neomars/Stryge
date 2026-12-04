@@ -5,6 +5,9 @@
   - les textes qui n'existent plus sont retirés ;
   - l'ordre est celui d'apparition des textes dans le code et les données (les textes voisins restent voisins).
 
+La section « voice » de chaque table (textes lus par la radio, voir tools/audio/make_voices.py) n'est jamais touchée ici : elle ne
+vient pas du code mais de data/radio_script.json, et check.py la contrôle.
+
 Usage : python3 tools/i18n/sync.py
 """
 import json
@@ -23,7 +26,7 @@ def main():
     for lang in LANGS:
         path = extract.ROOT / "data" / "lang" / ("%s.json" % lang)
         old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        ot, on = old.get("t", {}), old.get("n", {})
+        ot, on, voice = old.get("t", {}), old.get("n", {}), old.get("voice")
         t, n = {}, {}
         added = 0
         for e in entries:
@@ -41,7 +44,13 @@ def main():
             f.write(",\n".join("  %s: %s" % (json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False)) for k, v in t.items()))
             f.write('\n },\n "n": {\n')
             f.write(",\n".join("  %s: %s" % (json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False)) for k, v in n.items()))
-            f.write("\n }\n}\n")
+            f.write("\n }")
+            if voice is not None:
+                f.write(',\n "voice": {\n  "pron": %s,\n  "tts": {\n' % json.dumps(voice.get("pron", {}), ensure_ascii=False))
+                f.write(",\n".join("   %s: %s" % (json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False))
+                                   for k, v in voice.get("tts", {}).items()))
+                f.write("\n  }\n }")
+            f.write("\n}\n")
         print("%s : %d textes, %d ajoutés (à traduire), %d retirés" % (lang, len(t) + len(n), added, removed))
 
 

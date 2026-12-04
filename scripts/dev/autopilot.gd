@@ -91,6 +91,8 @@ func update(dt: float) -> void:
 			_daily_scn()
 		"endless":
 			_endless_scn()
+		"quit":
+			_quit_scn()
 		"specials":
 			_specials_scn()
 		"places":
@@ -1878,6 +1880,70 @@ func _endless_scn() -> void:
 			var pr: Dictionary = ctx.score.result["progress"]
 			print("[endless] vagues %d, record %s, XP +%d, crédits +%d" % [int(ctx.score.result["waves"]), str(pr["endless"]), int(pr["xp_gain"]), int(pr["credits_gain"])])
 			game.get_tree().quit()
+
+
+# ---------------------------------------------------------------- scénario « quit »
+# Pause, touche Q : la partie en cours est abandonnée (rien n'est enregistré) et le briefing du même secteur revient. Deux passages :
+# la touche Q recharge la scène, donc le pilote repart du début ; la marque laissée dans Engine lui dit qu'il en est au second passage.
+# Chaque attente non satisfaite est signalée par « ÉCHEC » et le code de sortie vaut 1.
+
+func _quit_key(keycode: int, physical: int) -> InputEventKey:
+	var ev := _fake_key(keycode)
+	ev.physical_keycode = physical
+	return ev
+
+
+func _quit_scn() -> void:
+	match step:
+		0:
+			if Engine.has_meta("pnc_quit_test"):
+				step = 20                                   # second passage
+				return
+			Engine.set_meta("pnc_quit_test", {"sector": str(ctx.mission.get("id", "")), "mode": ctx.mode})
+			game.screens.show_briefing()
+			wait = 0.6
+			step = 1
+		1:
+			game._input(_fake_key(KEY_Q))
+			_up_expect(game.state == "briefing", "au briefing, la touche Q ne fait rien")
+			game.start_mission()
+			wait = 2.0
+			step = 2
+		2:
+			game._input(_fake_key(KEY_Q))
+			_up_expect(game.state == "playing", "en jeu, la touche Q ne quitte pas la partie (il faut d'abord la pause)")
+			game.set_paused(true)
+			wait = 0.5
+			step = 3
+		3:
+			_up_expect(game.state == "paused", "la partie est en pause")
+			_shot("q1_pause")
+			# clavier AZERTY : la lettre A est à la place physique du Q de QWERTY, et inversement ; seule la lettre Q quitte
+			game._input(_quit_key(KEY_A, KEY_Q))
+			_up_expect(game.state == "paused", "la lettre A (touche physique Q d'un clavier AZERTY) ne quitte pas la partie")
+			wait = 0.3
+			step = 4
+		4:
+			game._input(_quit_key(KEY_Q, KEY_A))            # la lettre Q d'un clavier AZERTY
+			wait = 4.0                                       # la scène est rechargée à la fin de l'image : le second passage prend le relais
+			step = 10
+		10:
+			_up_expect(false, "la touche Q n'a pas quitté la partie : la scène n'a pas été rechargée")
+			game.get_tree().quit(1)
+		20:
+			var m: Dictionary = Engine.get_meta("pnc_quit_test")
+			Engine.remove_meta("pnc_quit_test")
+			wait = 0.5
+			_up_expect(game.state == "briefing", "après la touche Q, le briefing est de retour (état : %s)" % game.state)
+			_up_expect(game.screens.is_open() and game.screens.mode == "briefing", "l'écran de briefing est ouvert")
+			_up_expect(str(ctx.mission.get("id", "")) == str(m["sector"]) and ctx.mode == str(m["mode"]),
+					"même secteur (%s) et même mode (%s)" % [str(ctx.mission.get("id", "")), ctx.mode])
+			_up_expect(ctx.director.state == "idle" and ctx.director.t == 0.0, "la partie n'a pas commencé : rien n'a été joué ni enregistré")
+			_print_panel_fit("q2_briefing")
+			step = 21
+		21:
+			print("[quit] %s" % ("ÉCHEC" if _up_fails > 0 else "ok"))
+			game.get_tree().quit(1 if _up_fails > 0 else 0)
 
 
 # ---------------------------------------------------------------- scénario « specials »

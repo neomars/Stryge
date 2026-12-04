@@ -69,10 +69,10 @@ jobs:
           set -o pipefail
           # Le pilote automatique joue ses scénarios sans capture d'écran (--noshots) : briefing, aide, pause, atelier (tous les onglets),
           # carte de campagne, mutateurs, modes, défi du jour, Nuit blanche, partie jouée par le robot, débriefing, écran de mise à jour
-          # dans chacun de ses états (sans réseau : les essais ne contactent jamais GitHub). Une erreur de script, un panneau à réduire de
+          # dans chacun de ses états (sans réseau : les essais ne contactent jamais GitHub), touche Q de la pause (deux passages : la scène est rechargée). Une erreur de script, un panneau à réduire de
           # plus d'un quart pour tenir dans la fenêtre ou une langue qui manque fait échouer le contrôle.
           fail=0
-          for s in screens progress campaign modes daily endless update; do
+          for s in screens progress campaign modes daily endless update quit; do
             echo "::group::$LANG_CODE / $s"
             rc=0
             timeout 600 godot --headless --path . --fixed-fps 60 --quit-after 100000 -- --autopilot=$s --noshots --nosound --lang=$LANG_CODE 2>&1 | tee "$s.log" || rc=$?

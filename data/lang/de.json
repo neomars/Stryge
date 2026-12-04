@@ -305,6 +305,7 @@
   "cette aide": "diese Hilfe",
   "ÉCHAP / P": "ESC / P",
   "pause": "Pause",
+  "en pause : quitter la partie en cours": "in der Pause: laufendes Spiel beenden",
   "CLIC DROIT / E": "RECHTSKLICK / E",
   "désigner un infecté au laser · relâcher": "Infizierten mit dem Laser markieren · loslassen",
   "appuis sur la visée : barrage · drone · leurre · largage": "Unterstützung auf den Zielpunkt: Sperrfeuer · Drohne · Köder · Abwurf",
@@ -327,6 +328,7 @@
   "Échap ou P pour reprendre": "Esc oder P zum Fortsetzen",
   "T : taille du texte (%s)": "T: Textgröße (%s)",
   "Entrée : mettre fin à la patrouille (le score est conservé)": "Enter: Patrouille beenden (die Punktzahl bleibt erhalten)",
+  "Q : quitter la partie en cours (rien n'est enregistré)": "Q: laufendes Spiel beenden (nichts wird gespeichert)",
   "SCORE %s": "PUNKTE %s",
   "SÉRIE %d   ×%d": "SERIE %d   ×%d",
   "NORMAL": "NORMAL",
@@ -1274,5 +1276,29 @@
   "Encore %d étoile pour ouvrir %s.": ["Noch %d Stern, um %s freizuschalten.", "Noch %d Sterne, um %s freizuschalten."],
   "Prochain secteur : %s, encore %d étoile.": ["Nächster Sektor: %s, noch %d Stern.", "Nächster Sektor: %s, noch %d Sterne."],
   "%d amélioration à votre portée à l'atelier.": ["%d Verbesserung in der Werkstatt erschwinglich.", "%d Verbesserungen in der Werkstatt erschwinglich."]
+ },
+ "voice": {
+  "pron": {"Lutèce": "Lütess"},
+  "tts": {
+   "Demande de barrage de cent cinq.": "Fordere Sperrfeuer mit der Hundertfünf an.",
+   "Lutèce, ici Nocturne deux un.": "Lütess, hier Nocturne zwei-eins.",
+   "Tireur, le vingt-cinq ne suffira pas.": "Schütze, die Fünfundzwanzig reicht nicht.",
+   "Tireur, prenez le cent cinq.": "Schütze, nehmen Sie die Hundertfünf.",
+   "Nocturne deux un, ici Lutèce.": "Nocturne zwei-eins, hier Lütess.",
+   "Je passe au cent cinq.": "Ich wechsle zur Hundertfünf.",
+   "Je prends le cent cinq.": "Ich nehme die Hundertfünf.",
+   "{v} de votre visée.": "{v} Ihres Zielpunkts.",
+   "à {w} mètres.": "{w} Meter entfernt.",
+   "{w} environ.": "Etwa {w}.",
+   "un seul infecté.": "Nur ein Infizierter.",
+   "{w} civils sous les décombres.": "{w} Zivilisten unter den Trümmern.",
+   "un civil sous les décombres.": "Ein Zivilist unter den Trümmern.",
+   "{w} secondes.": "{w} Sekunden.",
+   "Tenez {w} secondes.": "Halten Sie {w} Sekunden durch.",
+   "Sauvez {w} civils.": "Retten Sie {w} Zivilisten.",
+   "Neutralisez {w} infectés.": "Neutralisieren Sie {w} Infizierte.",
+   "Groupe de {w} infectés.": "Gruppe von {w} Infizierten.",
+   "Vague {w}.": "Welle {w}."
+  }
  }
 }
