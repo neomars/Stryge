@@ -56,8 +56,11 @@ station : elles viennent des positions des lignes 1 à 6 et 14 du dépôt `atom-
 
 ## Voix de la radio (`audio/radio/<langue>/voices.wav`, cinq langues)
 
-Voix de synthèse produites avec Piper (https://github.com/rhasspy/piper, licence MIT), une banque par langue (français, anglais,
-espagnol, russe, allemand), puis déformées pour sonner comme une radio d'avion (voir `tools/audio/make_voices.py`). Chaque banque dit
+Voix de synthèse produites avec Piper, une banque par langue (français, anglais, espagnol, russe, allemand), puis déformées pour sonner
+comme une radio d'avion (voir `tools/audio/make_voices.py`). Le moteur est le paquet `piper-tts` (https://github.com/OHF-voice/piper1-gpl,
+licence **GPL-3.0 ou ultérieure**), utilisé seulement hors du jeu pour fabriquer les fichiers audio et jamais livré avec lui ; les modèles de
+voix viennent de la version v0.0.2 de https://github.com/rhasspy/piper (dépôt sous licence MIT, licences des voix ci-dessous). La licence
+d'un programme ne s'étend en principe pas aux fichiers qu'il produit, mais ce point n'a pas fait l'objet d'un avis juridique. Chaque banque dit
 les mêmes répliques de `data/radio_script.json`, dans la langue : les nombres sont écrits en toutes lettres par
 `tools/audio/numwords.py`, les textes lus propres à chaque langue sont dans `data/lang/<code>.json` (section `voice`).
 
